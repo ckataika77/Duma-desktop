@@ -43,3 +43,9 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Environment files with machine-specific values (copy env/local.example.json).
+# env/prod.json holds only the public API URL and is committed.
+/env/*.json
+!/env/prod.json
+!/env/local.example.json
