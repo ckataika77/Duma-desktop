@@ -8,9 +8,9 @@ import '../widgets/common.dart';
 import '../widgets/forms.dart';
 import '../widgets/live.dart';
 
-enum _Step { signIn, forgot, reset }
+enum _Step { signIn, register, verify, forgot, reset }
 
-/// Signing in, and resetting a forgotten password.
+/// Signing in, making an account, and resetting a forgotten password.
 class SignInScreen extends StatefulWidget {
   const SignInScreen({super.key});
 
@@ -24,6 +24,10 @@ class _SignInScreenState extends State<SignInScreen> {
   final _password = TextEditingController();
   final _code = TextEditingController();
   final _newPassword = TextEditingController();
+  final _name = TextEditingController();
+
+  /// A new account that is still to be verified and opened.
+  Json? _made;
   _Step _step = _Step.signIn;
   bool _busy = false;
   bool _showPassword = false;
@@ -36,6 +40,7 @@ class _SignInScreenState extends State<SignInScreen> {
     _password.dispose();
     _code.dispose();
     _newPassword.dispose();
+    _name.dispose();
     super.dispose();
   }
 
@@ -58,6 +63,21 @@ class _SignInScreenState extends State<SignInScreen> {
       switch (_step) {
         case _Step.signIn:
           await session.signIn(_identifier.text, _password.text);
+        case _Step.register:
+          final made = _made = await session.register(
+              _name.text, _identifier.text, _newPassword.text);
+          try {
+            await _verification(session, 'verification');
+            if (mounted) _go(_Step.verify);
+          } catch (e) {
+            // They can verify later, from Settings.
+            debugPrint('No verification code sent: $e');
+            await session.start(made);
+          }
+        case _Step.verify:
+          final reply = await _verification(
+              session, 'verify', {'code': _code.text.trim()});
+          await session.start({..._made!, 'user': reply['data']});
         case _Step.forgot:
           await session.forgotPassword(_identifier.text);
           if (mounted) _go(_Step.reset);
@@ -76,6 +96,14 @@ class _SignInScreenState extends State<SignInScreen> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  /// Verifies the contact [_made] was made with.
+  Future<Json> _verification(Session session, String step, [Json? body]) {
+    final made = _made!;
+    final channel = (made['user'] as Json)['email'] == null ? 'phone' : 'email';
+    return session.api.send('POST', 'me/$channel/$step',
+        body: body, token: (made['token'] as Json)['access_token'] as String);
   }
 
   Widget _passwordField(String label, TextEditingController controller,
@@ -102,6 +130,16 @@ class _SignInScreenState extends State<SignInScreen> {
           'Sign in to DumaBuy',
           'Use the email or phone number of your DumaBuy account.',
           'Sign in'
+        ),
+      _Step.register => (
+          'Create your account',
+          'Use an email or phone number you can open now. We’ll send it a code.',
+          'Create account'
+        ),
+      _Step.verify => (
+          'Enter your code',
+          'We sent a 6-digit code to ${_identifier.text.trim()}.',
+          'Confirm'
         ),
       _Step.forgot => (
           'Reset your password',
@@ -148,17 +186,24 @@ class _SignInScreenState extends State<SignInScreen> {
                           _error == null)
                         InlineNotice(session.notice!),
                       if (_error != null) InlineError(_error!),
-                      if (_step != _Step.reset)
+                      if (_step == _Step.register)
+                        SwivtInput(
+                            key: const ValueKey('name'),
+                            label: 'Your name',
+                            controller: _name,
+                            autofocus: true,
+                            validator: maxLength(255)),
+                      if (_step != _Step.reset && _step != _Step.verify)
                         SwivtInput(
                           key: const ValueKey('identifier'),
                           label: 'Email or phone number',
                           controller: _identifier,
-                          autofocus: true,
+                          autofocus: _step != _Step.register,
                           onSubmitted: (_) => _submit(),
                         ),
                       if (_step == _Step.signIn)
                         _passwordField('Password', _password),
-                      if (_step == _Step.reset) ...[
+                      if (_step == _Step.reset || _step == _Step.verify)
                         SwivtInput(
                           key: const ValueKey('code'),
                           label: '6-digit code',
@@ -170,9 +215,11 @@ class _SignInScreenState extends State<SignInScreen> {
                               ? null
                               : 'The code has 6 digits',
                         ),
-                        _passwordField('New password', _newPassword,
+                      if (_step == _Step.reset || _step == _Step.register)
+                        _passwordField(
+                            _step == _Step.reset ? 'New password' : 'Password',
+                            _newPassword,
                             validator: newPassword),
-                      ],
                       FormSubmit(
                         label: submit,
                         icon: LucideIcons.arrowRight,
@@ -182,14 +229,27 @@ class _SignInScreenState extends State<SignInScreen> {
                       if (!_busy)
                         Center(
                           child: TextAction(
-                            label: _step == _Step.signIn
-                                ? 'Forgot your password?'
-                                : 'Back to sign in',
+                            label: switch (_step) {
+                              _Step.signIn => 'Forgot your password?',
+                              _Step.verify => 'Do this later',
+                              _ => 'Back to sign in',
+                            },
                             icon: null,
                             size: 13,
-                            onTap: () => _go(_step == _Step.signIn
-                                ? _Step.forgot
-                                : _Step.signIn),
+                            onTap: () => switch (_step) {
+                              _Step.signIn => _go(_Step.forgot),
+                              _Step.verify => session.start(_made!),
+                              _ => _go(_Step.signIn),
+                            },
+                          ),
+                        ),
+                      if (!_busy && _step == _Step.signIn)
+                        Center(
+                          child: TextAction(
+                            label: 'New here? Create an account',
+                            icon: null,
+                            size: 13,
+                            onTap: () => _go(_Step.register),
                           ),
                         ),
                     ],

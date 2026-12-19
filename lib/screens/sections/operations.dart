@@ -8,6 +8,7 @@ import '../../widgets/common.dart';
 import '../../widgets/forms.dart';
 import '../../widgets/live.dart';
 import '../../widgets/skeleton.dart';
+import 'institutions.dart';
 
 /// What is on DumaBuy, and what is waiting for an administrator.
 class OperationsOverview extends StatelessWidget {
@@ -87,6 +88,134 @@ class OperationsRestaurants extends StatelessWidget {
           );
         },
         detail: (id, back) => _Restaurant(id, back),
+        top: (open) => OpsToolbar(title: 'All restaurants', actions: [
+          PrimaryAction(
+            label: 'Add restaurant',
+            onTap: () async {
+              final messenger = ScaffoldMessenger.of(context);
+              final made = await showSwivtDialog<Json>(context,
+                  title: 'Add a restaurant',
+                  builder: (_) => const _NewRestaurant());
+              if (made == null) return;
+              showToast(messenger, '${made['name']} added');
+              open(made['id'] as int);
+            },
+          ),
+        ]),
+      );
+}
+
+/// Closes with what the API made.
+class _NewRestaurant extends StatefulWidget {
+  const _NewRestaurant();
+
+  @override
+  State<_NewRestaurant> createState() => _NewRestaurantState();
+}
+
+class _NewRestaurantState extends State<_NewRestaurant> with ApiForm {
+  final _name = TextEditingController();
+  final _phone = TextEditingController();
+  final _email = TextEditingController();
+  final _owner = TextEditingController();
+  Json? _made;
+
+  @override
+  void dispose() {
+    for (final c in [_name, _phone, _email, _owner]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ProductForm(
+        formKey: formKey,
+        children: [
+          const FormIntro(
+              'This skips the application. The owner adds its branches and menu.'),
+          SwivtInput(
+              label: 'Restaurant name',
+              controller: _name,
+              autofocus: true,
+              validator: maxLength(150)),
+          FormTwo(
+            SwivtInput(
+                label: 'Phone (optional)',
+                controller: _phone,
+                optional: true,
+                validator: maxLength(32)),
+            SwivtInput(
+                label: 'Email (optional)',
+                controller: _email,
+                optional: true,
+                validator: (v) => v!.trim().isEmpty ? null : validEmail(v)),
+          ),
+          SwivtInput(
+              label: 'Owner’s account number',
+              controller: _owner,
+              numeric: true),
+          const FormIntro(accountNumberHelp),
+          if (error != null) InlineError(error!),
+          FormSubmit(
+            label: 'Add restaurant',
+            busy: busy,
+            onPressed: () => send(
+              () async {
+                final phone = textOrNull(_phone);
+                final reply = await SessionScope.read(context)
+                    .call('POST', 'admin/restaurants', {
+                  'name': _name.text.trim(),
+                  'phone': phone,
+                  if (phone != null) 'phone_country': 'MW',
+                  'email': textOrNull(_email),
+                  'owner_user_id': int.parse(_owner.text),
+                });
+                _made = reply['data'] as Json;
+              },
+              then: () => Navigator.of(context).pop(_made),
+            ),
+          ),
+        ],
+      );
+}
+
+/// Picks which kind of business a restaurant is.
+class _BusinessTypeForm extends StatefulWidget {
+  const _BusinessTypeForm(this.path, this.types, this.now);
+  final String path;
+  final Map<int, String> types;
+  final int? now;
+
+  @override
+  State<_BusinessTypeForm> createState() => _BusinessTypeFormState();
+}
+
+class _BusinessTypeFormState extends State<_BusinessTypeForm> with ApiForm {
+  late int _type = widget.types.containsKey(widget.now)
+      ? widget.now!
+      : widget.types.keys.first;
+
+  @override
+  Widget build(BuildContext context) => ProductForm(
+        formKey: formKey,
+        children: [
+          SwivtSelect(
+            label: 'Business type',
+            value: widget.types[_type]!,
+            options: widget.types.values.toList(),
+            onChanged: (v) => setState(() => _type =
+                widget.types.keys.firstWhere((k) => widget.types[k] == v)),
+          ),
+          if (error != null) InlineError(error!),
+          FormSubmit(
+            label: 'Save',
+            busy: busy,
+            onPressed: () => send(() => SessionScope.read(context).call('PATCH',
+                '${widget.path}/business-structure',
+                {'business_structure_id': _type})),
+          ),
+        ],
       );
 }
 
@@ -155,12 +284,62 @@ class _Restaurant extends StatelessWidget {
               Text(about, style: sans(14, color: SwivtColors.text3)),
             ],
             const SizedBox(height: 28),
-            const PartHeading('Owners'),
+            RowsPanel(rows: [
+              LiveRow(
+                title: 'Business type',
+                subtitle: (r['business_structure'] as Map?)?['name']
+                        as String? ??
+                    'Not set',
+                trailing: [
+                  OutlineAction(
+                      label: 'Change',
+                      onTap: () => _businessType(context, path, r, reload)),
+                ],
+              ),
+            ]),
+            const SizedBox(height: 28),
+            PartHeading('Owners', actions: [
+              OutlineAction(
+                label: 'Add owner',
+                onTap: () async {
+                  final messenger = ScaffoldMessenger.of(context);
+                  if (await showSwivtDialog<bool>(context,
+                          title: 'Add an owner to ${r['name']}',
+                          builder: (_) => TopRoleForm(
+                              path: '$path/owners', role: 'owner')) ==
+                      true) {
+                    showToast(messenger, 'Owner added');
+                    reload();
+                  }
+                },
+              ),
+            ]),
             RowsPanel(empty: 'No owner.', rows: [
               for (final o in r['owners'] as List? ?? const [])
                 LiveRow(
-                    title: o['name'] as String? ?? 'No name',
-                    subtitle: o['email'] as String? ?? ''),
+                  title: o['name'] as String? ?? 'No name',
+                  subtitle: o['email'] as String? ?? '',
+                  trailing: [
+                    OutlineAction(
+                      label: 'Remove',
+                      onTap: () async {
+                        if (await confirm(context,
+                                title: 'Remove ${o['name']}?',
+                                text:
+                                    'They lose access to ${r['name']}. A restaurant always keeps at least one owner.',
+                                action: 'Remove') &&
+                            context.mounted &&
+                            await act(
+                                context,
+                                () => session.call('DELETE',
+                                    '$path/members/${o['membership_id']}'),
+                                done: '${o['name']} removed')) {
+                          reload();
+                        }
+                      },
+                    ),
+                  ],
+                ),
             ]),
             const SizedBox(height: 28),
             const PartHeading('Branches'),
@@ -175,6 +354,34 @@ class _Restaurant extends StatelessWidget {
         );
       },
     );
+  }
+
+  Future<void> _businessType(BuildContext context, String path, Json r,
+      Future<void> Function() reload) async {
+    final session = SessionScope.read(context);
+    final messenger = ScaffoldMessenger.of(context);
+    var types = <int, String>{};
+    if (!await act(context, () async {
+          types = {
+            for (final t in await session.list('admin/business-structures'))
+              if (t['is_active'] == true) t['id'] as int: t['name'] as String,
+          };
+        }) ||
+        !context.mounted) {
+      return;
+    }
+    if (types.isEmpty) {
+      showToast(messenger, 'Add a business type under Lists first');
+      return;
+    }
+    final now = (r['business_structure'] as Map?)?['id'] as int?;
+    if (await showSwivtDialog<bool>(context,
+            title: 'Change the business type',
+            builder: (_) => _BusinessTypeForm(path, types, now)) ==
+        true) {
+      showToast(messenger, 'Business type saved');
+      reload();
+    }
   }
 
   /// The API doesn't say whether a branch is on hold, so both are offered.

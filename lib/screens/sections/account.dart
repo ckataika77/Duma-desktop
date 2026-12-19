@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/api.dart';
 import '../../data/session.dart';
+import '../../theme/swivt_theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/forms.dart';
 import '../../widgets/live.dart';
@@ -23,6 +24,13 @@ class AccountTab extends StatelessWidget {
       );
     }
     return RowsPanel(rows: [
+      LiveRow(
+          title: 'Account number',
+          subtitle: 'DumaBuy asks for this to make you an owner or manager',
+          trailing: [
+            SelectableText('${user['id']}',
+                style: sans(14, weight: FontWeight.w500, tabular: true)),
+          ]),
       LiveRow(title: 'Name', subtitle: session.name, trailing: [
         OutlineAction(
             label: 'Change',
@@ -138,7 +146,12 @@ class _ContactForm extends StatefulWidget {
 class _ContactFormState extends State<_ContactForm> with ApiForm {
   final _value = TextEditingController();
   final _password = TextEditingController();
-  bool _sent = false;
+
+  /// How the code was asked for, `change` or `claim`; null until it was.
+  String? _sent;
+
+  /// What the last try used, which is what a claim is for.
+  Json _body = const {};
 
   @override
   void dispose() {
@@ -149,8 +162,15 @@ class _ContactFormState extends State<_ContactForm> with ApiForm {
 
   @override
   Widget build(BuildContext context) {
-    final path = 'me/${widget.channel}/change';
-    if (_sent) return _CodeForm('$path/verify', _value.text.trim());
+    final path = 'me/${widget.channel}';
+    if (_sent case final how?) {
+      return _CodeForm(
+          '$path/$how/verify', _body[widget.channel] as String? ?? '');
+    }
+    void ask(String how) => send(
+          () => SessionScope.read(context).call('POST', '$path/$how', _body),
+          then: () => setState(() => _sent = how),
+        );
     return ProductForm(
       formKey: formKey,
       children: [
@@ -166,14 +186,22 @@ class _ContactFormState extends State<_ContactForm> with ApiForm {
         FormSubmit(
           label: 'Send code',
           busy: busy,
-          onPressed: () => send(
-            () => SessionScope.read(context).call('POST', path, {
+          onPressed: () {
+            _body = {
               widget.channel: _value.text.trim(),
+              if (widget.channel == 'phone') 'phone_country': 'MW',
               'current_password': _password.text,
-            }),
-            then: () => setState(() => _sent = true),
-          ),
+            };
+            ask('change');
+          },
         ),
+        if (taken)
+          InlineNotice(
+            'If ${_body[widget.channel]} is yours and the other account never '
+            'verified it, you can move it here. The other account loses it.',
+            action: 'It’s mine, send a code',
+            onAction: () => ask('claim'),
+          ),
       ],
     );
   }

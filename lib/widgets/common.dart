@@ -407,7 +407,9 @@ class _SwivtDialog extends StatelessWidget {
   }
 }
 
+/// Replaces any message still showing, so an error never waits behind one.
 void showToast(ScaffoldMessengerState messenger, String text) {
+  messenger.clearSnackBars();
   messenger.showSnackBar(SnackBar(
     behavior: SnackBarBehavior.floating,
     width: 460,

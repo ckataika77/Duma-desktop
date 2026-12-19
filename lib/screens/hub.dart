@@ -9,6 +9,7 @@ import '../widgets/forms.dart';
 import '../widgets/live.dart';
 import '../widgets/skeleton.dart';
 import 'sections/branches_page.dart';
+import 'sections/institutions.dart';
 import 'sections/menu_page.dart';
 import 'sections/operations.dart';
 import 'sections/overview_page.dart';
@@ -88,6 +89,7 @@ class _HubState extends State<Hub> {
       Workspace.operations => switch (active.name) {
         'Restaurants' => const OperationsRestaurants(),
         'Applications' => const ReviewApplications(),
+        'Institutions' => const OperationsInstitutions(),
         'Delivery limits' => const DeliveryLimits(),
         'Lists' => const ReferenceLists(),
         _ => OperationsOverview(onNavigate: _go),

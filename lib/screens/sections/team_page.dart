@@ -280,6 +280,7 @@ class _AccessFormState extends State<_AccessForm> with ApiForm {
               ),
             ],
           ),
+        if (member != null) FormIntro('Membership number ${member['id']}'),
         if (error != null) InlineError(error!),
         FormSubmit(
           label: member == null ? 'Send invitation' : 'Save',

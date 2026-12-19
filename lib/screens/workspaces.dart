@@ -100,6 +100,8 @@ const sections = <Workspace, List<(String, List<Section>)>>{
             'Every restaurant on DumaBuy, its owners and branches'),
         Section(LucideIcons.badgeCheck, 'Applications',
             'Restaurants asking to join DumaBuy'),
+        Section(LucideIcons.building2, 'Institutions',
+            'Companies and schools, and who manages them'),
         Section(
             LucideIcons.shoppingBag, 'Live orders', 'Orders across DumaBuy',
             soon: (

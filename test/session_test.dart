@@ -77,6 +77,64 @@ void main() {
     expect(find.text('0991234567'), findsOneWidget);
   });
 
+  Future<FakeApi> signUp(WidgetTester tester, MemoryStore store,
+      Map<String, Object> replies) async {
+    final api = FakeApi({
+      'POST auth/register': {
+        'data': {
+          'user': FakeApi.user,
+          'token': {'access_token': 'token-9'},
+        },
+      },
+      ...replies,
+    });
+    await pump(tester, Session(api: api, store: store));
+    await tester.tap(find.text('New here? Create an account'));
+    await tester.pumpAndSettle();
+    await tester.enterText(field('Your name'), 'Thandi Moyo');
+    await tester.enterText(
+        field('Email or phone number'), 'thandi@example.com');
+    await tester.enterText(field('Password'), 'newsecret1');
+    await tester.tap(button('Create account'));
+    await tester.pumpAndSettle();
+    return api;
+  }
+
+  testWidgets('a new account is verified with a code, then opens',
+      (tester) async {
+    final store = MemoryStore();
+    final api = await signUp(tester, store, {
+      'POST me/email/verification': <String, dynamic>{},
+      'POST me/email/verify': {'data': FakeApi.user},
+    });
+    expect(api.sent.firstWhere((s) => s.$1 == 'POST auth/register').$2, {
+      'name': 'Thandi Moyo',
+      'email': 'thandi@example.com',
+      'password': 'newsecret1',
+      'password_confirmation': 'newsecret1',
+      'device_name': 'DumaBuy for Windows',
+    });
+    expect(store.values, isEmpty);
+    await tester.enterText(field('6-digit code'), '123456');
+    await tester.tap(button('Confirm'));
+    await tester.pumpAndSettle();
+    expect(api.sent.firstWhere((s) => s.$1 == 'POST me/email/verify').$3,
+        'token-9');
+    expect(find.text('Enter your code'), findsNothing);
+    expect(store.values['token'], 'token-9');
+  });
+
+  testWidgets('a new account opens even if no code could be sent',
+      (tester) async {
+    final store = MemoryStore();
+    await signUp(tester, store, {
+      'POST me/email/verification':
+          const ApiException(503, 'We could not send the code.'),
+    });
+    expect(find.text('Create your account'), findsNothing);
+    expect(store.values['token'], 'token-9');
+  });
+
   testWidgets('a forgotten password is reset with a code', (tester) async {
     final api = FakeApi({
       'POST auth/password/forgot': <String, dynamic>{},

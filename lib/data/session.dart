@@ -395,9 +395,33 @@ class Session extends ChangeNotifier {
     final reply = await api.send('POST', 'auth/login', body: {
       ..._who(identifier),
       'password': password,
-      'device_name': 'DumaBuy for Windows',
+      'device_name': _device,
     });
-    final data = reply['data'] as Json;
+    await start(reply['data'] as Json);
+  }
+
+  static const _device = 'DumaBuy for Windows';
+
+  /// Makes an account from an email or phone number. It isn't signed in until
+  /// [start] is given what this returns. Throws what [Api.send] throws.
+  Future<Json> register(String name, String contact, String password) async {
+    final reply = await api.send('POST', 'auth/register', body: {
+      'name': name.trim(),
+      if (contact.contains('@'))
+        'email': contact.trim()
+      else ...{
+        'phone': contact.trim(),
+        'phone_country': 'MW',
+      },
+      'password': password,
+      'password_confirmation': password,
+      'device_name': _device,
+    });
+    return reply['data'] as Json;
+  }
+
+  /// Opens the app with the user and token a sign-in or [register] gave.
+  Future<void> start(Json data) async {
     _token = (data['token'] as Json)['access_token'] as String;
     _applyUser(data['user'] as Json);
     restaurants = branches = null;

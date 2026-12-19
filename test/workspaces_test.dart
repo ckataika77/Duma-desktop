@@ -159,6 +159,156 @@ void main() {
         {'status': 'suspended', 'reason': 'Unpaid fees'});
   });
 
+  testWidgets('an administrator adds a restaurant and changes its owners',
+      (tester) async {
+    final grill = {
+      'id': 9,
+      'name': 'Lake Grill',
+      'status': 'active',
+      'business_structure': null,
+      'owners': [
+        {'membership_id': 31, 'user_id': 5, 'name': 'Chikondi Banda'},
+      ],
+    };
+    final (api, _) = await open(tester, roles: ['admin'], replies: {
+      'POST admin/restaurants': {'data': grill},
+      'GET admin/restaurants/9': {'data': grill},
+      'GET admin/business-structures': {
+        'data': [
+          {'id': 2, 'name': 'Sole trader', 'is_active': true},
+          {'id': 3, 'name': 'Old kind', 'is_active': false},
+          {'id': 4, 'name': 'Company', 'is_active': true},
+        ],
+      },
+      'POST admin/restaurants/9/owners': <String, dynamic>{},
+      'PATCH admin/restaurants/9/business-structure': <String, dynamic>{},
+      'DELETE admin/restaurants/9/members/31':
+          const ApiException(422, 'A restaurant must keep at least one owner.'),
+    });
+    Object? sent(String key) => api.sent.lastWhere((s) => s.$1 == key).$2;
+    Finder input(String label) => find.descendant(
+        of: find.widgetWithText(SwivtInput, label),
+        matching: find.byType(TextFormField));
+
+    await tap(tester, nav('Restaurants'));
+    await tap(tester, find.text('Add restaurant'));
+    await tester.enterText(input('Restaurant name'), 'Lake Grill');
+    await tester.enterText(input('Owner’s account number'), '5');
+    await tap(tester, find.widgetWithText(FormSubmit, 'Add restaurant'));
+    expect(sent('POST admin/restaurants'), {
+      'name': 'Lake Grill',
+      'phone': null,
+      'email': null,
+      'owner_user_id': 5,
+    });
+    expect(find.text('Chikondi Banda'), findsOneWidget);
+
+    await tap(tester, find.text('Add owner'));
+    await tester.enterText(input('Account number'), '12');
+    await tap(tester, find.widgetWithText(FormSubmit, 'Make them an owner'));
+    expect(sent('POST admin/restaurants/9/owners'), {'user_id': 12});
+
+    await tap(tester, find.text('Change'));
+    await tap(tester, find.text('Sole trader'));
+    expect(find.text('Old kind'), findsNothing);
+    await tap(tester, find.text('Company').last);
+    await tap(tester, find.widgetWithText(FormSubmit, 'Save'));
+    expect(sent('PATCH admin/restaurants/9/business-structure'),
+        {'business_structure_id': 4});
+
+    await tap(tester, find.text('Remove'));
+    await tap(tester, find.text('Remove').last);
+    expect(find.text('A restaurant must keep at least one owner.'),
+        findsOneWidget);
+  });
+
+  testWidgets('an administrator adds an institution and changes it',
+      (tester) async {
+    Json acme(String status, bool exclusive) => {
+          'data': {
+            'id': 4,
+            'name': 'Acme Malawi',
+            'type': 'company',
+            'status': status,
+            'exclusive_membership': exclusive,
+          },
+        };
+    final (api, _) = await open(tester, roles: ['admin'], replies: {
+      'POST admin/institutions': acme('active', false),
+      'PATCH admin/institutions/4/status': acme('suspended', false),
+      'PATCH admin/institutions/4/exclusivity': acme('suspended', true),
+      'POST admin/institutions/4/managers': <String, dynamic>{},
+      'DELETE admin/institutions/4/members/77': <String, dynamic>{},
+    });
+    Object? sent(String key) => api.sent.lastWhere((s) => s.$1 == key).$2;
+    Finder input(String label) => find.descendant(
+        of: find.widgetWithText(SwivtInput, label),
+        matching: find.byType(TextFormField));
+
+    await tap(tester, nav('Institutions'));
+    await tap(tester, find.text('Add institution'));
+    await tester.enterText(input('Name'), 'Acme Malawi');
+    await tester.enterText(input('Manager’s account number'), '5');
+    await tap(tester, find.widgetWithText(FormSubmit, 'Add institution'));
+    expect(sent('POST admin/institutions'), {
+      'name': 'Acme Malawi',
+      'type': null,
+      'exclusive_membership': false,
+      'manager_user_id': 5,
+    });
+    expect(find.text('Acme Malawi'), findsOneWidget);
+    expect(find.text('Activate'), findsNothing);
+
+    await tap(tester, find.text('Suspend'));
+    await tap(tester, find.widgetWithText(FormSubmit, 'Suspend'));
+    expect(sent('PATCH admin/institutions/4/status'),
+        {'status': 'suspended', 'reason': null});
+    expect(find.text('Activate'), findsOneWidget);
+
+    await tap(tester, find.text('Make exclusive'));
+    expect(find.text('Make open'), findsOneWidget);
+
+    await tap(tester, find.text('Add manager'));
+    await tester.enterText(input('Account number'), '12');
+    await tap(tester, find.widgetWithText(FormSubmit, 'Make them a manager'));
+    expect(sent('POST admin/institutions/4/managers'), {'user_id': 12});
+
+    await tap(tester, find.text('Remove member'));
+    await tester.enterText(input('Membership number'), '77');
+    await tap(tester, find.widgetWithText(FormSubmit, 'Remove member'));
+    expect(api.sent.map((s) => s.$1),
+        contains('DELETE admin/institutions/4/members/77'));
+  });
+
+  testWidgets('a taken phone number can be claimed', (tester) async {
+    final (api, _) = await open(tester, owner: true, replies: {
+      'POST me/phone/change':
+          const ApiException(422, 'The phone has already been taken.'),
+      'POST me/phone/claim': <String, dynamic>{},
+      'POST me/phone/claim/verify': {
+        'data': {...FakeApi.user, 'phone': '+265991234567'},
+      },
+    });
+    Finder input(String label) => find.descendant(
+        of: find.widgetWithText(SwivtInput, label),
+        matching: find.byType(TextFormField));
+    await tap(tester, nav('Settings'));
+    await tap(tester, find.byKey(const ValueKey('tab-Account')));
+    await tap(tester, find.text('Add'));
+    await tester.enterText(input('New phone number'), '0991234567');
+    await tester.enterText(input('Your password'), 'secret123');
+    await tap(tester, find.widgetWithText(FormSubmit, 'Send code'));
+    await tap(tester, find.text('It’s mine, send a code'));
+    expect(api.sent.last.$2, {
+      'phone': '0991234567',
+      'phone_country': 'MW',
+      'current_password': 'secret123',
+    });
+    await tester.enterText(input('6-digit code'), '123456');
+    await tap(tester, find.widgetWithText(FormSubmit, 'Confirm'));
+    expect(find.text('+265991234567'), findsOneWidget);
+  });
+
   testWidgets('a manager invites someone to the institution', (tester) async {
     final (api, _) = await open(tester, work: 'manager', replies: {
       'POST institutions/4/invitations': <String, dynamic>{},

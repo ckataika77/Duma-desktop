@@ -114,6 +114,9 @@ mixin ApiForm<W extends StatefulWidget> on State<W> {
   String? error;
   bool _stale = false;
 
+  /// The last try failed because another account has that number or email.
+  bool taken = false;
+
   /// Says why the last try failed. After someone else's change it offers the
   /// latest version: through [onLatest], or by opening the dialog again.
   Widget failure([VoidCallback? onLatest]) => _stale
@@ -142,6 +145,7 @@ mixin ApiForm<W extends StatefulWidget> on State<W> {
         setState(() {
           error = apiErrorText(e);
           _stale = e is ApiException && e.stale;
+          taken = e is ApiException && e.contactTaken;
         });
       }
     } finally {
@@ -421,7 +425,8 @@ class SearchList extends StatefulWidget {
       required this.statuses,
       required this.empty,
       required this.row,
-      required this.detail});
+      required this.detail,
+      this.top});
   final String path;
   final String hint;
 
@@ -431,6 +436,9 @@ class SearchList extends StatefulWidget {
   final String empty;
   final LiveRow Function(Json item, VoidCallback open) row;
   final Widget Function(int id, VoidCallback back) detail;
+
+  /// Goes above the search. Gets a way to open an item, such as a new one.
+  final Widget Function(ValueChanged<int> open)? top;
 
   @override
   State<SearchList> createState() => _SearchListState();
@@ -479,6 +487,10 @@ class _SearchListState extends State<SearchList> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (widget.top case final top?) ...[
+          top((id) => setState(() => _open = id)),
+          const SizedBox(height: 24),
+        ],
         SwivtInput(
             label: 'Search',
             controller: _search,
@@ -735,7 +747,7 @@ class SwivtSwitch extends StatelessWidget {
               materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
             const SizedBox(width: 8),
-            Text(label, style: sans(13)),
+            Flexible(child: Text(label, style: sans(13))),
           ],
         ),
       );

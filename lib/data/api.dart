@@ -57,6 +57,10 @@ class ApiException implements Exception {
   /// Someone else changed the record first, so nothing was saved.
   bool get stale => code == 'stale_resource';
 
+  /// Another account already has the number or email that was sent.
+  bool get contactTaken =>
+      status == 422 && message.contains('already been taken');
+
   /// The session can't be used any more.
   bool get endsSession =>
       status == 401 || code == 'account_suspended' || code == 'account_closed';
