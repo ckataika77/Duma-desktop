@@ -7,6 +7,7 @@ import '../../theme/swivt_theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/forms.dart';
 import '../../widgets/live.dart';
+import '../../widgets/skeleton.dart';
 
 /// What is on DumaBuy, and what is waiting for an administrator.
 class OperationsOverview extends StatelessWidget {
@@ -17,6 +18,9 @@ class OperationsOverview extends StatelessWidget {
   Widget build(BuildContext context) {
     final session = SessionScope.of(context);
     return ApiView(
+      skeleton: const [
+        SkeletonFigures(3),
+      ],
       load: () => Future.wait([
         session.count('admin/restaurants?status=active'),
         session.count('admin/restaurants'),
@@ -99,6 +103,18 @@ class _Restaurant extends StatelessWidget {
     final session = SessionScope.of(context);
     final path = 'admin/restaurants/$id';
     return ApiView(
+      skeleton: const [
+        Align(
+            alignment: Alignment.centerLeft, child: Bone(width: 150)),
+        SizedBox(height: 16),
+        OpsToolbar(title: 'The restaurant', actions: [Bone(width: 180)]),
+        SizedBox(height: 28),
+        PartHeading('Owners'),
+        SkeletonRows(count: 1, status: false),
+        SizedBox(height: 28),
+        PartHeading('Branches'),
+        SkeletonRows(count: 3),
+      ],
       load: () => session.one(path),
       builder: (context, r, reload) {
         Widget change(String status, String label, String text) =>
@@ -201,6 +217,12 @@ class DeliveryLimits extends StatelessWidget {
   Widget build(BuildContext context) {
     final session = SessionScope.of(context);
     return ApiView(
+      skeleton: const [
+        SkeletonForm(),
+        SizedBox(height: 28),
+        PartHeading('History'),
+        SkeletonRows(count: 2),
+      ],
       load: () => session.list('admin/delivery-policies'),
       builder: (context, all, reload) {
         final now = all.where((p) => p['is_current'] == true).firstOrNull;
@@ -360,6 +382,10 @@ class _ReferenceListsState extends State<ReferenceLists> {
         const SizedBox(height: 24),
         ApiView(
           key: ValueKey(list),
+          skeleton: const [
+            PartHeading('The list', actions: [Bone(width: 80)]),
+            SkeletonRows(count: 6),
+          ],
           load: () => session.list('admin/$list'),
           builder: (context, rows, reload) {
             Future<void> edit([Json? row]) async {

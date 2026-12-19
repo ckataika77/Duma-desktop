@@ -11,11 +11,19 @@ import '../data/session.dart';
 import '../theme/swivt_theme.dart';
 import 'common.dart';
 import 'forms.dart';
+import 'skeleton.dart';
 
-/// Loads from the API: a loading line, an error with a retry, or [builder].
+/// Loads from the API: a skeleton of the page, an error with a retry, or [builder].
 /// What is on screen stays while it reloads.
 class ApiView<T> extends StatefulWidget {
-  const ApiView({super.key, required this.load, required this.builder});
+  const ApiView(
+      {super.key,
+      required this.load,
+      required this.builder,
+      this.skeleton = const [SkeletonRows()]});
+
+  /// The shape of what [builder] makes, shown until the first load is done.
+  final List<Widget> skeleton;
   final Future<T> Function() load;
   final Widget Function(
       BuildContext context, T data, Future<void> Function() reload) builder;
@@ -70,11 +78,7 @@ class _ApiViewState<T> extends State<ApiView<T>> {
         if (data != null)
           widget.builder(context, data, _load)
         else if (_error == null)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 24),
-            child:
-                Text('Loading…', style: sans(13, color: SwivtColors.text3)),
-          ),
+          Skeleton(widget.skeleton),
       ],
     );
   }
@@ -551,7 +555,7 @@ class Figure extends StatelessWidget {
 /// [Figure]s side by side, all as tall as the tallest.
 class Figures extends StatelessWidget {
   const Figures(this.figures, {super.key});
-  final List<Figure> figures;
+  final List<Widget> figures;
 
   @override
   Widget build(BuildContext context) => IntrinsicHeight(

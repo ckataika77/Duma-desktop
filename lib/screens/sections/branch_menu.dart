@@ -6,6 +6,7 @@ import '../../theme/swivt_theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/forms.dart';
 import '../../widgets/live.dart';
+import '../../widgets/skeleton.dart';
 
 /// What one branch offers: which items, what is sold out, and its own prices.
 /// It is the branch chosen in the sidebar, which can be changed here too.
@@ -19,6 +20,14 @@ class BranchMenu extends StatelessWidget {
     final path = 'restaurants/${restaurant.id}/branches';
     return ApiView(
       key: const ValueKey('branch-menu'),
+      skeleton: const [
+        Align(
+            alignment: Alignment.centerLeft,
+            child: Bone(width: 320, height: 64)),
+        SizedBox(height: 20),
+        PartHeading('Items'),
+        SkeletonRows(),
+      ],
       load: session.fetchBranches,
       builder: (context, branches, _) {
         final id = session.branch?['id'] as int?;
@@ -68,6 +77,13 @@ class _Stock extends StatelessWidget {
     final canStock = restaurant.can(Can.stock);
     final canOffer = restaurant.can(Can.manageMenu);
     return ApiView(
+      skeleton: const [
+        PartHeading('Items'),
+        SkeletonRows(),
+        SizedBox(height: 28),
+        PartHeading('Extras'),
+        SkeletonRows(count: 2),
+      ],
       load: () => Future.wait([
         session.list('$path/items?status=published&per_page=100'),
         session.list('$path/modifier-groups?per_page=100'),

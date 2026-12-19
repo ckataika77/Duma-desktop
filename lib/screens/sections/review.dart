@@ -7,6 +7,7 @@ import '../../theme/swivt_theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/forms.dart';
 import '../../widgets/live.dart';
+import '../../widgets/skeleton.dart';
 import 'application.dart';
 
 /// Restaurants asking to join DumaBuy, for an administrator to decide on.
@@ -50,6 +51,17 @@ class _Review extends StatelessWidget {
     final session = SessionScope.of(context);
     final path = 'admin/restaurant-applications/$id';
     return ApiView(
+      skeleton: const [
+        Align(
+            alignment: Alignment.centerLeft, child: Bone(width: 150)),
+        SizedBox(height: 16),
+        OpsToolbar(title: 'The application', actions: [Bone(width: 80)]),
+        SizedBox(height: 24),
+        SkeletonRows(count: 3, status: false),
+        SizedBox(height: 28),
+        PartHeading('Documents needed'),
+        SkeletonRows(count: 3),
+      ],
       load: () => session.one(path),
       builder: (context, a, reload) {
         final open = a['status'] == 'submitted';

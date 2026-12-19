@@ -7,6 +7,7 @@ import '../../theme/swivt_theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/forms.dart';
 import '../../widgets/live.dart';
+import '../../widgets/skeleton.dart';
 
 /// The user's applications to add a restaurant, and starting a new one.
 class Applications extends StatelessWidget {
@@ -16,6 +17,10 @@ class Applications extends StatelessWidget {
   Widget build(BuildContext context) {
     final session = SessionScope.of(context);
     return ApiView(
+      skeleton: const [
+        PartHeading('Applications', actions: [Bone(width: 140)]),
+        SkeletonRows(count: 2),
+      ],
       load: () => session.list('restaurant-applications'),
       builder: (context, applications, reload) {
         Future<void> open(Json a) async {
@@ -192,6 +197,16 @@ class _Application extends StatelessWidget {
     final session = SessionScope.of(context);
     final path = 'restaurant-applications/$id';
     return ApiView(
+      skeleton: const [
+        Align(
+            alignment: Alignment.centerLeft,
+            child: StatusLabel('In review', good: false)),
+        SizedBox(height: 16),
+        SkeletonRows(count: 3, status: false),
+        SizedBox(height: 20),
+        PartHeading('Your documents'),
+        SkeletonRows(count: 2),
+      ],
       load: () => session.one(path),
       builder: (context, a, reload) {
         final status = a['status'];

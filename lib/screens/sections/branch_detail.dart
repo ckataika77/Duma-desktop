@@ -6,6 +6,7 @@ import '../../data/session.dart';
 import '../../widgets/common.dart';
 import '../../widgets/forms.dart';
 import '../../widgets/live.dart';
+import '../../widgets/skeleton.dart';
 import '../../widgets/periods.dart';
 
 /// One branch: taking orders, opening hours, special days and delivery.
@@ -51,6 +52,9 @@ class _BranchDetailState extends State<BranchDetail> {
     final session = SessionScope.of(context);
     return ApiView(
       key: const ValueKey('hours'),
+      skeleton: const [
+        SkeletonForm(fields: 7, narrow: false),
+      ],
       load: () => session.one('${widget.path}/opening-hours'),
       builder: (context, data, reload) => Panel(
         padding: const EdgeInsets.all(24),
@@ -82,6 +86,9 @@ class _Intake extends StatelessWidget {
     final canPause = session.restaurant?.can(Can.pause) ?? false;
     return ApiView(
       key: const ValueKey('intake'),
+      skeleton: const [
+        SkeletonRows(count: 3),
+      ],
       load: () => session.one('$path/availability'),
       builder: (context, data, reload) {
         final open = data['open_now'] == true;
@@ -235,6 +242,10 @@ class _SpecialDays extends StatelessWidget {
     final session = SessionScope.of(context);
     return ApiView(
       key: const ValueKey('special'),
+      skeleton: const [
+        PartHeading('The next month', actions: [Bone(width: 150)]),
+        SkeletonRows(count: 2),
+      ],
       load: () => session.one('$path/special-hours'),
       builder: (context, data, reload) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -397,6 +408,12 @@ class _Delivery extends StatelessWidget {
     final session = SessionScope.of(context);
     return ApiView(
       key: const ValueKey('delivery'),
+      skeleton: const [
+        SkeletonForm(fields: 3, narrow: false),
+        SizedBox(height: 28),
+        PartHeading('Delivery areas', actions: [Bone(width: 120)]),
+        SkeletonRows(count: 3),
+      ],
       load: () => Future.wait([
         session.one('$path/delivery-settings'),
         session.one('$path/delivery-zones'),

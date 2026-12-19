@@ -36,6 +36,7 @@ dependencies:
   cupertino_icons: ^1.0.8
   lucide_icons_flutter: ^4.0.5
   ffi: ^2.2.0
+  skeletonizer: 3.0.0
 
 dev_dependencies:
   flutter_test:

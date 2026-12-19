@@ -6,6 +6,7 @@ import '../../theme/swivt_theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/forms.dart';
 import '../../widgets/live.dart';
+import '../../widgets/skeleton.dart';
 import 'account.dart';
 import 'restaurants_page.dart';
 import 'work.dart';
@@ -72,6 +73,11 @@ class _Restaurant extends StatelessWidget {
     final path = 'restaurants/${restaurant.id}';
     final canEdit = restaurant.can(Can.editProfile);
     return ApiView(
+      skeleton: const [
+        SkeletonRows(count: 2, leading: Bone(width: 72, height: 48)),
+        SizedBox(height: 24),
+        SkeletonForm(),
+      ],
       load: () => session.one(path),
       builder: (context, r, reload) {
         Future<void> run(Future<void> Function() request, String done) async {

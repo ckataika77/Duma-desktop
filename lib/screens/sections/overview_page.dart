@@ -6,6 +6,16 @@ import '../../data/session.dart';
 import '../../theme/swivt_theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/live.dart';
+import '../../widgets/skeleton.dart';
+
+/// The overview on its way, also shown while the restaurant itself loads.
+List<Widget> overviewSkeleton(int figures) => [
+      SkeletonFigures(figures),
+      const SizedBox(height: 28),
+      const PartHeading('Your branches'),
+      const SkeletonRows(
+          count: 3, leading: Icon(LucideIcons.mapPin, size: 18)),
+    ];
 
 /// The restaurant at a glance, counted from its real menu, branches and team.
 class OverviewPage extends StatelessWidget {
@@ -20,6 +30,7 @@ class OverviewPage extends StatelessWidget {
     final path = 'restaurants/${restaurant.id}';
     final seesTeam = restaurant.can(Can.manageStaff);
     return ApiView(
+      skeleton: overviewSkeleton(seesTeam ? 4 : 3),
       load: () => Future.wait([
         session.list('$path/menu/items?per_page=100'),
         session.list('$path/menu/categories'),
@@ -36,6 +47,8 @@ class OverviewPage extends StatelessWidget {
         final waiting =
             team.isEmpty ? 0 : count(team.last, 'status', 'pending');
         final branches = session.branches;
+        final waitingForBranches =
+            branches == null && session.branchesError == null;
         final cards = [
           Figure(
               'Menu items',
@@ -47,15 +60,16 @@ class OverviewPage extends StatelessWidget {
               '${categories.length}',
               '${count(categories, 'is_visible', true)} shown to customers',
               () => onNavigate('Menu')),
-          Figure(
-              'Branches',
-              branches == null ? '–' : '${branches.length}',
-              branches == null
-                  ? session.branchesError == null
-                      ? 'Loading…'
-                      : 'Couldn’t load'
-                  : '${count(branches, 'is_active', true)} shown to customers',
-              () => onNavigate('Branches')),
+          if (waitingForBranches)
+            const Skeleton([SkeletonFigures(1)])
+          else
+            Figure(
+                'Branches',
+                branches == null ? '–' : '${branches.length}',
+                branches == null
+                    ? 'Couldn’t load'
+                    : '${count(branches, 'is_active', true)} shown to customers',
+                () => onNavigate('Branches')),
           if (team case [final members, _])
             Figure(
                 'Team',
@@ -90,29 +104,32 @@ class OverviewPage extends StatelessWidget {
             ],
             const SizedBox(height: 28),
             const PartHeading('Your branches'),
-            RowsPanel(
-              empty: branches == null
-                  ? session.branchesError ?? 'Loading…'
-                  : 'No branches yet.',
-              rows: [
-                for (final b in (branches ?? const <Json>[]).take(5))
-                  LiveRow(
-                    leading: const Icon(LucideIcons.mapPin,
-                        size: 18, color: SwivtColors.text3),
-                    title: b['name'] as String,
-                    subtitle: [b['address'], b['city']].nonNulls.join(', '),
-                    trailing: [
-                      if (branches!.length > 1 &&
-                          b['id'] == session.branch?['id'])
-                        Text('Working here',
-                            style: sans(12, color: SwivtColors.text3)),
-                      StatusLabel(b['is_active'] == true ? 'Active' : 'Off',
-                          good: b['is_active'] == true),
-                    ],
-                    onTap: () => onNavigate('Branches'),
-                  ),
-              ],
-            ),
+            if (waitingForBranches)
+              const Skeleton([SkeletonRows(count: 3)])
+            else
+              RowsPanel(
+                empty: branches == null
+                    ? session.branchesError!
+                    : 'No branches yet.',
+                rows: [
+                  for (final b in (branches ?? const <Json>[]).take(5))
+                    LiveRow(
+                      leading: const Icon(LucideIcons.mapPin,
+                          size: 18, color: SwivtColors.text3),
+                      title: b['name'] as String,
+                      subtitle: [b['address'], b['city']].nonNulls.join(', '),
+                      trailing: [
+                        if (branches!.length > 1 &&
+                            b['id'] == session.branch?['id'])
+                          Text('Working here',
+                              style: sans(12, color: SwivtColors.text3)),
+                        StatusLabel(b['is_active'] == true ? 'Active' : 'Off',
+                            good: b['is_active'] == true),
+                      ],
+                      onTap: () => onNavigate('Branches'),
+                    ),
+                ],
+              ),
             const SizedBox(height: 28),
             const ComingSoon(
               icon: LucideIcons.shoppingBag,

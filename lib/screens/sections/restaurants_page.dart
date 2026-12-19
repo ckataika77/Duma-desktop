@@ -6,6 +6,7 @@ import '../../theme/swivt_theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/forms.dart';
 import '../../widgets/live.dart';
+import '../../widgets/skeleton.dart';
 import 'application.dart';
 
 /// The user's restaurants, joining one, and applying to add another. DumaBuy
@@ -60,13 +61,17 @@ class RestaurantsPage extends StatelessWidget {
           ),
           const SizedBox(height: 16),
         ],
-        if (mine != null || session.restaurantsError == null)
+        if (mine == null && session.restaurantsError == null)
+          const Skeleton([
+            SkeletonRows(
+                count: 2, leading: Icon(LucideIcons.store, size: 18)),
+          ])
+        else if (mine != null)
           RowsPanel(
-            empty: mine == null
-                ? 'Loading your restaurants…'
-                : 'You have no restaurants yet. Add one below, or join one with a code.',
+            empty:
+                'You have no restaurants yet. Add one below, or join one with a code.',
             rows: [
-              for (final r in mine ?? const <MyRestaurant>[])
+              for (final r in mine)
                 LiveRow(
                   leading: const Icon(LucideIcons.store,
                       size: 18, color: SwivtColors.text3),

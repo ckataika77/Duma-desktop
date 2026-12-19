@@ -7,6 +7,7 @@ import '../theme/swivt_theme.dart';
 import '../widgets/common.dart';
 import '../widgets/forms.dart';
 import '../widgets/live.dart';
+import '../widgets/skeleton.dart';
 import 'sections/branches_page.dart';
 import 'sections/menu_page.dart';
 import 'sections/operations.dart';
@@ -99,7 +100,7 @@ class _HubState extends State<Hub> {
   Widget _restaurantSection(Session session, String section) {
     if (section == 'Restaurants') return const RestaurantsPage();
     final restaurant = session.restaurant;
-    if (restaurant == null) return _noRestaurant(session);
+    if (restaurant == null) return _noRestaurant(session, section);
     return KeyedSubtree(
       key: ValueKey(restaurant.id),
       child: Column(
@@ -126,13 +127,23 @@ class _HubState extends State<Hub> {
     );
   }
 
+  /// Any other page, while what it belongs to loads.
+  static const _pageSkeleton = [
+    OpsToolbar(title: 'Your team', actions: [Bone(width: 110)]),
+    SizedBox(height: 25),
+    SkeletonRows(),
+  ];
+
   Widget _workSection(Session session, String section) {
     final institution = session.institution;
     if (institution == null) {
-      return Text(
-        session.restaurantsError ?? 'Loading…',
-        style: sans(14, color: SwivtColors.text3),
-      );
+      final error = session.restaurantsError;
+      if (error == null) {
+        return Skeleton(
+          section == 'Overview' ? const [SkeletonFigures(2)] : _pageSkeleton,
+        );
+      }
+      return Text(error, style: sans(14, color: SwivtColors.text3));
     }
     return KeyedSubtree(
       key: ValueKey(institution.id),
@@ -165,8 +176,13 @@ class _HubState extends State<Hub> {
     };
   }
 
-  Widget _noRestaurant(Session session) {
+  Widget _noRestaurant(Session session, String section) {
     final error = session.restaurantsError;
+    if (session.restaurants == null && error == null) {
+      return Skeleton(
+        section == 'Overview' ? overviewSkeleton(4) : _pageSkeleton,
+      );
+    }
     return Align(
       alignment: Alignment.centerLeft,
       child: Column(
@@ -175,7 +191,7 @@ class _HubState extends State<Hub> {
           Text(
             session.restaurants != null
                 ? 'Add or join a restaurant first.'
-                : error ?? 'Loading…',
+                : error!,
             style: sans(14, color: SwivtColors.text3),
           ),
           const SizedBox(height: 16),
@@ -401,7 +417,9 @@ class _Picker extends StatelessWidget {
 
   final IconData icon;
   final String label;
-  final String value;
+
+  /// Null while it loads.
+  final String? value;
   final String tooltip;
 
   /// By id, the name and a line under it.
@@ -463,7 +481,13 @@ class _Picker extends StatelessWidget {
     );
   }
 
-  static Widget _lines(String small, String name, {bool labelFirst = false}) {
+  static Widget _lines(String small, String? name, {bool labelFirst = false}) {
+    final nameText = Text(
+      name ?? 'A name here',
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: sans(13, weight: FontWeight.w500, height: 1.3),
+    );
     final texts = [
       if (small.isNotEmpty)
         Text(
@@ -472,12 +496,7 @@ class _Picker extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           style: sans(12, color: SwivtColors.text3, height: 1.3),
         ),
-      Text(
-        name,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: sans(13, weight: FontWeight.w500, height: 1.3),
-      ),
+      name == null ? Skeleton([nameText]) : nameText,
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -499,7 +518,7 @@ class _RestaurantPicker extends StatelessWidget {
       icon: LucideIcons.store,
       label: now == null ? 'Restaurant' : 'Restaurant · ${words(now.role)}',
       value: mine == null
-          ? (session.restaurantsError == null ? 'Loading…' : 'Couldn’t load')
+          ? (session.restaurantsError == null ? null : 'Couldn’t load')
           : now?.name ?? 'No restaurant yet',
       tooltip: 'Switch restaurant',
       options: {
@@ -522,7 +541,7 @@ class _InstitutionPicker extends StatelessWidget {
     return _Picker(
       icon: LucideIcons.building2,
       label: now == null ? 'Organisation' : 'Organisation · ${words(now.role)}',
-      value: now?.name ?? 'Loading…',
+      value: now?.name,
       tooltip: 'Switch organisation',
       options: {
         for (final i in session.institutions ?? const <MyInstitution>[])
@@ -551,7 +570,7 @@ class _BranchPicker extends StatelessWidget {
           ? 'Branch · Off'
           : 'Branch',
       value: all == null
-          ? (failed ? 'Couldn’t load. Try again' : 'Loading…')
+          ? (failed ? 'Couldn’t load. Try again' : null)
           : now?['name'] as String? ?? 'No branch yet',
       tooltip: 'Switch branch',
       options: {

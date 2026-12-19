@@ -7,6 +7,7 @@ import '../../theme/swivt_theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/forms.dart';
 import '../../widgets/live.dart';
+import '../../widgets/skeleton.dart';
 
 const _roleHelp = {
   'owner': 'Everything, including the restaurant’s profile and money',
@@ -45,6 +46,14 @@ class TeamPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final session = SessionScope.of(context);
     return ApiView(
+      skeleton: const [
+        OpsToolbar(title: 'Your team', actions: [Bone(width: 90)]),
+        SizedBox(height: 25),
+        SkeletonRows(),
+        SizedBox(height: 28),
+        PartHeading('Open invitations'),
+        SkeletonRows(count: 1),
+      ],
       load: () => Future.wait([
         session.list('$path/members'),
         session.list('$path/invitations'),

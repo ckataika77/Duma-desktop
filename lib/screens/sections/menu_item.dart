@@ -9,6 +9,7 @@ import '../../theme/swivt_theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/forms.dart';
 import '../../widgets/live.dart';
+import '../../widgets/skeleton.dart';
 
 StatusLabel itemStatus(Json item) => StatusLabel(
     switch (item['status']) {
@@ -330,6 +331,13 @@ class _MenuItemEditorState extends State<MenuItemEditor> {
         ),
         const SizedBox(height: 14),
         ApiView(
+          skeleton: const [
+            OpsToolbar(title: 'The menu item', actions: [Bone(width: 140)]),
+            SizedBox(height: 24),
+            SkeletonRows(count: 1, leading: Bone(width: 72, height: 72)),
+            SizedBox(height: 24),
+            SkeletonForm(),
+          ],
           load: () async => (
             item: await session.one(path),
             groups: await session.list('${widget.menuPath}/modifier-groups?per_page=100'),

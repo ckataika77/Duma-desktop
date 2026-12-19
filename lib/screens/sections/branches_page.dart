@@ -7,6 +7,7 @@ import '../../theme/swivt_theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/forms.dart';
 import '../../widgets/live.dart';
+import '../../widgets/skeleton.dart';
 import 'branch_detail.dart';
 
 /// The restaurant's branches, and one branch when it is opened.
@@ -29,6 +30,12 @@ class _BranchesPageState extends State<BranchesPage> {
     final canManage = widget.restaurant.can(Can.manageBranches);
     final canAdd = canManage && widget.restaurant.allBranches;
     return ApiView(
+      skeleton: const [
+        OpsToolbar(title: 'Your branches', actions: [Bone(width: 120)]),
+        SizedBox(height: 25),
+        SkeletonRows(
+            leading: Icon(LucideIcons.mapPin, size: 18)),
+      ],
       load: session.fetchBranches,
       builder: (context, branches, reload) {
         Future<void> edit([Json? branch]) async {

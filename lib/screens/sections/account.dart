@@ -5,6 +5,7 @@ import '../../data/session.dart';
 import '../../widgets/common.dart';
 import '../../widgets/forms.dart';
 import '../../widgets/live.dart';
+import '../../widgets/skeleton.dart';
 
 /// The user's name, contacts and password.
 class AccountTab extends StatelessWidget {
@@ -286,6 +287,10 @@ class DevicesTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final session = SessionScope.of(context);
     return ApiView(
+      skeleton: const [
+        PartHeading('Signed-in devices'),
+        SkeletonRows(count: 2),
+      ],
       load: () => session.list('me/tokens'),
       builder: (context, devices, reload) {
         Future<void> run(String method, String path, String done) async {

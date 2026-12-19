@@ -5,6 +5,7 @@ import '../../data/session.dart';
 import '../../widgets/common.dart';
 import '../../widgets/forms.dart';
 import '../../widgets/live.dart';
+import '../../widgets/skeleton.dart';
 import 'team_page.dart';
 
 /// A company or school at a glance.
@@ -23,6 +24,9 @@ class WorkOverview extends StatelessWidget {
       children: [
         if (institution.manages) ...[
           ApiView(
+            skeleton: const [
+              SkeletonFigures(2),
+            ],
             load: () => Future.wait([
               session.list('$path/members'),
               session.list('$path/invitations'),

@@ -7,6 +7,7 @@ import '../../theme/swivt_theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/forms.dart';
 import '../../widgets/live.dart';
+import '../../widgets/skeleton.dart';
 import '../../widgets/periods.dart';
 import 'branch_menu.dart';
 import 'menu_item.dart';
@@ -90,6 +91,22 @@ class _ItemsState extends State<_Items> {
   Widget build(BuildContext context) {
     final session = SessionScope.of(context);
     return ApiView(
+      skeleton: const [
+        OpsToolbar(title: 'Menu items', actions: [Bone(width: 110)]),
+        SizedBox(height: 20),
+        Row(children: [
+          Expanded(child: Bone(height: 64)),
+          SizedBox(width: 16),
+          Bone(width: 260, height: 64),
+        ]),
+        SizedBox(height: 16),
+        Align(
+            alignment: Alignment.centerLeft,
+            child: Bone(width: 320, height: 38)),
+        SizedBox(height: 16),
+        SkeletonRows(
+            count: 6, leading: Bone(width: 44, height: 44)),
+      ],
       load: () => Future.wait([
         session.list('${widget.path}/categories'),
         session.list('${widget.path}/items?per_page=100'),
@@ -226,6 +243,11 @@ class _Categories extends StatelessWidget {
     final session = SessionScope.of(context);
     return ApiView(
       key: const ValueKey('categories'),
+      skeleton: const [
+        OpsToolbar(title: 'Categories', actions: [Bone(width: 130)]),
+        SizedBox(height: 20),
+        SkeletonRows(),
+      ],
       load: () => session.list('$path/categories'),
       builder: (context, categories, reload) {
         Future<void> open(String title, Widget Function(Json? c) form,
@@ -409,6 +431,11 @@ class _Extras extends StatelessWidget {
     final session = SessionScope.of(context);
     return ApiView(
       key: const ValueKey('extras'),
+      skeleton: const [
+        OpsToolbar(title: 'Extras', actions: [Bone(width: 110)]),
+        SizedBox(height: 20),
+        SkeletonRows(),
+      ],
       load: () => session.list('$path/modifier-groups?per_page=100'),
       builder: (context, groups, reload) {
         Future<void> edit([Json? group]) async {
