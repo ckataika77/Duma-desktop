@@ -1,15 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../data/session.dart';
 import '../theme/swivt_theme.dart';
 import '../widgets/common.dart';
+import '../widgets/live.dart';
 import 'sections/analytics_page.dart';
 import 'sections/branches_page.dart';
-import 'sections/module_table.dart';
+import 'sections/menu_page.dart';
+import 'sections/orders_page.dart';
 import 'sections/overview_page.dart';
 import 'sections/payouts_page.dart';
 import 'sections/promotions_page.dart';
 import 'sections/reports_page.dart';
+import 'sections/restaurants_page.dart';
 import 'sections/reviews_page.dart';
 import 'sections/settings_page.dart';
 import 'sections/team_page.dart';
@@ -38,12 +42,16 @@ const _groups = <(String, List<(IconData, String)>)>[
     'Team',
     [
       (LucideIcons.usersRound, 'Team'),
-      (LucideIcons.store, 'Branches'),
+      (LucideIcons.store, 'Restaurants'),
+      (LucideIcons.mapPin, 'Branches'),
     ]
   ),
 ];
 
-/// The Restaurant Hub workspace for Basil & Bloom: a fixed sidebar and a
+/// The sections that use the API. The rest have nothing there to read yet.
+const _live = {'Menu', 'Team', 'Restaurants', 'Branches', 'Settings'};
+
+/// The signed-in user's Restaurant Hub workspace: a fixed sidebar and a
 /// scrolling main area.
 class RestaurantHub extends StatefulWidget {
   const RestaurantHub({super.key});
@@ -54,6 +62,7 @@ class RestaurantHub extends StatefulWidget {
 
 class _RestaurantHubState extends State<RestaurantHub> {
   String _active = 'Overview';
+
   final _scroll = ScrollController();
 
   void _go(String section) {
@@ -68,21 +77,30 @@ class _RestaurantHubState extends State<RestaurantHub> {
     super.dispose();
   }
 
-  Widget _section() {
+  Widget _section(Session session) {
+    final restaurant = session.restaurant;
+    if (const {'Menu', 'Team', 'Branches'}.contains(_active)) {
+      if (restaurant == null) return _noRestaurant(session);
+      return KeyedSubtree(
+        key: ValueKey(restaurant.id),
+        child: switch (_active) {
+          'Menu' => MenuPage(restaurant: restaurant),
+          'Team' => TeamPage(restaurant: restaurant),
+          _ => BranchesPage(restaurant: restaurant),
+        },
+      );
+    }
     switch (_active) {
       case 'Overview':
         return OverviewPage(onNavigate: _go);
       case 'Orders':
-      case 'Menu':
-        return ModuleTable(key: ValueKey(_active), active: _active);
+        return const OrdersPage();
       case 'Analytics':
         return const AnalyticsPage();
       case 'Payouts':
         return const PayoutsPage();
-      case 'Team':
-        return const TeamPage();
-      case 'Branches':
-        return const BranchesPage();
+      case 'Restaurants':
+        return const RestaurantsPage();
       case 'Promotions':
         return const PromotionsPage();
       case 'Reviews':
@@ -95,9 +113,35 @@ class _RestaurantHubState extends State<RestaurantHub> {
     return const SizedBox.shrink();
   }
 
+  Widget _noRestaurant(Session session) {
+    final error = session.restaurantsError;
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+              session.restaurants != null
+                  ? 'Add or join a restaurant first.'
+                  : error ?? 'Loading…',
+              style: sans(14, color: SwivtColors.text3)),
+          const SizedBox(height: 16),
+          if (session.restaurants != null)
+            PrimaryAction(
+                label: 'Go to Restaurants',
+                icon: null,
+                onTap: () => _go('Restaurants'))
+          else if (error != null)
+            OutlineAction(label: 'Try again', onTap: session.refresh),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final overview = _active == 'Overview';
+    final session = SessionScope.of(context);
     return Scaffold(
       body: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -116,14 +160,22 @@ class _RestaurantHubState extends State<RestaurantHub> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         _PageHeader(
-                          title: overview ? 'Today at Basil & Bloom' : _active,
+                          title: overview
+                              ? 'Today at ${session.restaurant?.name ?? 'your restaurant'}'
+                              : _active,
                           subtitle: overview
                               ? '48 orders so far, 12% ahead of last Tuesday'
                               : 'Manage ${_active.toLowerCase()} across your restaurant workspace',
                           onAction: () => _go('Orders'),
                         ),
+                        if (!_live.contains(_active)) ...[
+                          const SizedBox(height: 12),
+                          Text(
+                              'Sample data. DumaBuy doesn’t have orders, payments or reviews to show here yet.',
+                              style: sans(12, color: SwivtColors.waitingText)),
+                        ],
                         const SizedBox(height: 32),
-                        KeyedSubtree(key: ValueKey(_active), child: _section()),
+                        KeyedSubtree(key: ValueKey(_active), child: _section(session)),
                       ],
                     ),
                   ),
@@ -136,6 +188,15 @@ class _RestaurantHubState extends State<RestaurantHub> {
     );
   }
 }
+
+/// Up to two initials, for the avatar.
+String _initials(String name) => name
+    .trim()
+    .split(RegExp(r'\s+'))
+    .where((w) => w.isNotEmpty)
+    .take(2)
+    .map((w) => w.characters.first.toUpperCase())
+    .join();
 
 class _PageHeader extends StatelessWidget {
   const _PageHeader(
@@ -153,7 +214,7 @@ class _PageHeader extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Tuesday 18 June',
+              Text(dayText(DateTime.now()),
                   style: sans(14, color: SwivtColors.text3)),
               const SizedBox(height: 6),
               Text(title,
@@ -204,7 +265,7 @@ class _Sidebar extends StatelessWidget {
                 const SizedBox(height: 12),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 8),
-                  child: Text('Area 10 branch',
+                  child: Text(words(SessionScope.of(context).restaurant?.role ?? ''),
                       style: sans(12, color: SwivtColors.text3)),
                 ),
               ],
@@ -268,14 +329,19 @@ class _Sidebar extends StatelessWidget {
   }
 }
 
-/// The current workspace. The web app lets you switch workspaces here; the
-/// desktop app is Restaurant Hub only, so it is a static label.
+/// The restaurant being worked on, and switching to another.
 class _WorkspaceCard extends StatelessWidget {
   const _WorkspaceCard();
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    final session = SessionScope.of(context);
+    final mine = session.restaurants;
+    final name = mine == null
+        ? (session.restaurantsError == null ? 'Loading…' : 'Couldn’t load')
+        : session.restaurant?.name ?? 'No restaurant yet';
+    final several = (mine?.length ?? 0) > 1;
+    final card = Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
       decoration: BoxDecoration(
         color: SwivtColors.sidebar,
@@ -292,13 +358,29 @@ class _WorkspaceCard extends StatelessWidget {
               children: [
                 Text('Restaurant Hub',
                     style: sans(13, weight: FontWeight.w500, height: 1.2)),
-                Text('Basil & Bloom',
+                Text(name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: sans(12, color: SwivtColors.text3, height: 1.2)),
               ],
             ),
           ),
+          if (several)
+            const Icon(LucideIcons.chevronsUpDown,
+                size: 14, color: SwivtColors.text3),
         ],
       ),
+    );
+    if (!several) return card;
+    return PopupMenuButton<int>(
+      tooltip: 'Switch restaurant',
+      color: Colors.white,
+      onSelected: session.choose,
+      itemBuilder: (_) => [
+        for (final r in mine!)
+          PopupMenuItem(value: r.id, child: Text(r.name, style: sans(13))),
+      ],
+      child: card,
     );
   }
 }
@@ -351,8 +433,9 @@ class _Profile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final session = SessionScope.of(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+      padding: const EdgeInsets.fromLTRB(8, 8, 0, 0),
       child: Row(
         children: [
           Container(
@@ -361,18 +444,37 @@ class _Profile extends StatelessWidget {
             alignment: Alignment.center,
             decoration: const BoxDecoration(
                 color: SwivtColors.raised, shape: BoxShape.circle),
-            child: Text('TM', style: sans(12, weight: FontWeight.w500)),
+            child: Text(_initials(session.name),
+                style: sans(12, weight: FontWeight.w500)),
           ),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Thandi Moyo',
+                Text(session.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: sans(13, weight: FontWeight.w500, height: 1.2)),
-                Text('Workspace admin',
+                Text(session.contact,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: sans(12, color: SwivtColors.text3, height: 1.2)),
               ],
+            ),
+          ),
+          Tooltip(
+            message: 'Sign out',
+            child: Tap(
+              key: const ValueKey('sign-out'),
+              onTap: session.signOut,
+              radius: SwivtRadius.control,
+              hoverColor: SwivtColors.raised,
+              child: const SizedBox.square(
+                dimension: 32,
+                child: Icon(LucideIcons.logOut,
+                    size: 16, color: SwivtColors.text3),
+              ),
             ),
           ),
         ],

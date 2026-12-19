@@ -507,7 +507,7 @@ class _SwivtDialog extends StatelessWidget {
   }
 }
 
-void _toast(ScaffoldMessengerState messenger, String text) {
+void showToast(ScaffoldMessengerState messenger, String text) {
   messenger.showSnackBar(SnackBar(
     behavior: SnackBarBehavior.floating,
     width: 460,
@@ -535,9 +535,9 @@ Future<void> exportCsv(
     if (!dir.existsSync()) dir.createSync(recursive: true);
     final file = File('${dir.path}${Platform.pathSeparator}$name');
     await file.writeAsString(csv);
-    _toast(messenger, 'Saved ${file.path}');
+    showToast(messenger, 'Saved ${file.path}');
   } on FileSystemException catch (e) {
-    _toast(messenger, 'Could not save $name: ${e.message}');
+    showToast(messenger, 'Could not save $name: ${e.message}');
   }
 }
 

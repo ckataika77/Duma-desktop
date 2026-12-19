@@ -140,6 +140,11 @@ class SwivtInput extends StatelessWidget {
     this.validator,
     this.onChanged,
     this.numeric = false,
+    this.obscure = false,
+    this.autofocus = false,
+    this.suffix,
+    this.onSubmitted,
+    this.formatters,
   });
 
   final String label;
@@ -153,6 +158,13 @@ class SwivtInput extends StatelessWidget {
   final ValueChanged<String>? onChanged;
   final bool numeric;
 
+  /// Hides what is typed, for passwords.
+  final bool obscure;
+  final bool autofocus;
+  final Widget? suffix;
+  final ValueChanged<String>? onSubmitted;
+  final List<TextInputFormatter>? formatters;
+
   @override
   Widget build(BuildContext context) {
     return _Labelled(
@@ -164,9 +176,12 @@ class SwivtInput extends StatelessWidget {
         maxLines: maxLines,
         keyboardType: numeric ? TextInputType.number : keyboardType,
         inputFormatters:
-            numeric ? [FilteringTextInputFormatter.digitsOnly] : null,
+            numeric ? [FilteringTextInputFormatter.digitsOnly] : formatters,
         style: sans(14),
-        decoration: _decoration(hint: hint),
+        decoration: _decoration(hint: hint, suffix: suffix),
+        obscureText: obscure,
+        autofocus: autofocus,
+        onFieldSubmitted: onSubmitted,
         onChanged: onChanged,
         validator: (v) {
           if (!optional) {
@@ -178,6 +193,29 @@ class SwivtInput extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A text field with no label, for use in a row.
+class PlainInput extends StatelessWidget {
+  const PlainInput(
+      {super.key,
+      required this.controller,
+      this.hint,
+      this.validator,
+      this.enabled = true});
+  final TextEditingController controller;
+  final String? hint;
+  final String? Function(String?)? validator;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) => TextFormField(
+        controller: controller,
+        enabled: enabled,
+        style: sans(14),
+        decoration: _decoration(hint: hint),
+        validator: validator,
+      );
 }
 
 /// Labelled dropdown (`select`).
@@ -343,17 +381,21 @@ class FormSubmit extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.icon = LucideIcons.check,
+    this.busy = false,
   });
 
   final String label;
   final VoidCallback onPressed;
   final IconData icon;
 
+  /// Shows a spinner and ignores clicks.
+  final bool busy;
+
   @override
   Widget build(BuildContext context) {
     const fg = Color(0xFFFBFAF8);
     return Tap(
-      onTap: onPressed,
+      onTap: busy ? null : onPressed,
       pressScale: true,
       radius: SwivtRadius.control,
       color: SwivtColors.action,
@@ -366,7 +408,12 @@ class FormSubmit extends StatelessWidget {
           children: [
             Text(label, style: sans(14, weight: FontWeight.w500, color: fg)),
             const SizedBox(width: 8),
-            Icon(icon, size: 16, color: fg),
+            if (busy)
+              const SizedBox.square(
+                  dimension: 14,
+                  child: CircularProgressIndicator(strokeWidth: 2, color: fg))
+            else
+              Icon(icon, size: 16, color: fg),
           ],
         ),
       ),
@@ -399,6 +446,26 @@ class InlineSuccess extends StatelessWidget {
                   style: sans(13, color: SwivtColors.positive, height: 1.6)),
             ),
           ],
+        ),
+      );
+}
+
+/// Red note for something that failed.
+class InlineError extends StatelessWidget {
+  const InlineError(this.text, {super.key});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        liveRegion: true,
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: const Color(0xFFFDF0EF),
+            borderRadius: BorderRadius.circular(SwivtRadius.control),
+          ),
+          child: Text(text,
+              style: sans(13, color: SwivtColors.negative, height: 1.5)),
         ),
       );
 }

@@ -4,7 +4,6 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../theme/swivt_theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/forms.dart';
-import 'team_page.dart' show PersonAvatar;
 
 const _reviews = [
   (
@@ -119,7 +118,7 @@ class _ReviewItem extends StatelessWidget {
         children: [
           Row(
             children: [
-              PersonAvatar(name[0]),
+              _PersonAvatar(name[0]),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -227,4 +226,22 @@ class _ReplyFormState extends State<_ReplyForm> {
       ],
     );
   }
+}
+
+/// Circular initials avatar (`.person-avatar`).
+class _PersonAvatar extends StatelessWidget {
+  const _PersonAvatar(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 36,
+        height: 36,
+        alignment: Alignment.center,
+        decoration: const BoxDecoration(
+            color: SwivtColors.raised, shape: BoxShape.circle),
+        child: Text(text,
+            style: sans(12,
+                weight: FontWeight.w500, color: SwivtColors.text2)),
+      );
 }

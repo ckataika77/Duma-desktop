@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:duma_desktop/main.dart';
+import 'fakes.dart';
 
 void main() {
   setUp(() {
@@ -12,7 +12,7 @@ void main() {
   });
 
   testWidgets('overview renders', (tester) async {
-    await tester.pumpWidget(const SwivtDesktopApp());
+    await pumpHub(tester);
     expect(find.text('Today at Basil & Bloom'), findsOneWidget);
     expect(find.text('Order activity'), findsOneWidget);
     expect(find.text('In the kitchen now'), findsOneWidget);
@@ -21,7 +21,7 @@ void main() {
   });
 
   testWidgets('activity chart switches period', (tester) async {
-    await tester.pumpWidget(const SwivtDesktopApp());
+    await pumpHub(tester);
     expect(find.text('Orders per day, last 7 days'), findsOneWidget);
     await tester.tap(find.text('Today'));
     await tester.pumpAndSettle();
@@ -34,13 +34,14 @@ void main() {
 
   testWidgets('every sidebar section opens without layout errors',
       (tester) async {
-    await tester.pumpWidget(const SwivtDesktopApp());
+    await pumpHub(tester);
     const sections = [
       'Orders',
       'Menu',
       'Analytics',
       'Payouts',
       'Team',
+      'Restaurants',
       'Branches',
       'Promotions',
       'Reviews',
@@ -57,12 +58,15 @@ void main() {
     }
     await tester.tap(find.byKey(const ValueKey('nav-Settings')));
     await tester.pumpAndSettle();
-    expect(find.text('Workspace details'), findsOneWidget);
+    expect(find.text('Signed-in devices'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('tab-Account')));
+    await tester.pumpAndSettle();
+    expect(find.text('thandi@example.com'), findsNWidgets(2));
   });
 
   testWidgets('orders table filters and opens the record dialog',
       (tester) async {
-    await tester.pumpWidget(const SwivtDesktopApp());
+    await pumpHub(tester);
     await tester.tap(find.byKey(const ValueKey('nav-Orders')));
     await tester.pumpAndSettle();
     expect(find.text('#SW-2838'), findsOneWidget);

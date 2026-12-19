@@ -12,13 +12,6 @@ const _orders = [
   ['#SW-2838', 'Linda Zulu', 'MWK 12,500', 'Delivered'],
 ];
 
-const _menu = [
-  ['Harvest bowl', 'Bowls', 'MWK 9,800', 'Available'],
-  ['Flame-grilled chicken', 'Grills', 'MWK 12,500', 'Available'],
-  ['Mushroom flatbread', 'Mains', 'MWK 11,200', 'Low stock'],
-  ['Fresh ginger juice', 'Drinks', 'MWK 3,500', 'Available'],
-];
-
 const _pendingStatuses = {
   'Preparing',
   'Confirmed',
@@ -41,27 +34,24 @@ const _statusOptions = [
 ];
 const _pageSize = 4;
 
-/// Searchable, filterable, paged record table used for Orders and Menu
-/// (`DashboardModule` in the design).
-class ModuleTable extends StatefulWidget {
-  const ModuleTable({super.key, required this.active});
-  final String active;
+/// Searchable, filterable, paged table of sample orders (`DashboardModule` in
+/// the design).
+class OrdersPage extends StatefulWidget {
+  const OrdersPage({super.key});
 
   @override
-  State<ModuleTable> createState() => _ModuleTableState();
+  State<OrdersPage> createState() => _OrdersPageState();
 }
 
-class _ModuleTableState extends State<ModuleTable> {
+class _OrdersPageState extends State<OrdersPage> {
   final _search = TextEditingController();
   String _filter = 'All';
   int _page = 1;
   final List<List<String>> _extra = [];
   final Map<String, List<String>> _edits = {};
 
-  bool get _isMenu => widget.active == 'Menu';
-
   List<List<String>> get _rows => [
-        ...(_isMenu ? _menu : _orders),
+        ..._orders,
         ..._extra,
       ].map((r) => _edits[r[0]] ?? r).toList();
 
@@ -87,9 +77,9 @@ class _ModuleTableState extends State<ModuleTable> {
     final result = await showSwivtDialog<List<String>>(
       context,
       title: row == null
-          ? 'New ${widget.active.toLowerCase()} record'
+          ? 'New order'
           : 'Details · ${row[0]}',
-      builder: (_) => _RecordForm(isMenu: _isMenu, row: row),
+      builder: (_) => _RecordForm(row: row),
     );
     if (result == null) return;
     setState(() {
@@ -212,8 +202,7 @@ class _ModuleTableState extends State<ModuleTable> {
                         style: sans(13),
                         onChanged: (_) => setState(() => _page = 1),
                         decoration: InputDecoration.collapsed(
-                          hintText:
-                              'Search ${widget.active.toLowerCase()}...',
+                          hintText: 'Search orders...',
                           hintStyle:
                               sans(13, color: SwivtColors.text3),
                         ),
@@ -369,8 +358,7 @@ class _PageButton extends StatelessWidget {
 }
 
 class _RecordForm extends StatefulWidget {
-  const _RecordForm({required this.isMenu, this.row});
-  final bool isMenu;
+  const _RecordForm({this.row});
   final List<String>? row;
 
   @override
@@ -406,12 +394,8 @@ class _RecordFormState extends State<_RecordForm> {
         const FormIntro(
             'Edit this record in the demo workspace. Changes are not sent to a server'),
         SwivtInput(label: 'Name or reference', controller: _name),
-        SwivtInput(
-            label: widget.isMenu ? 'Category' : 'Details',
-            controller: _detail),
-        SwivtInput(
-            label: widget.isMenu ? 'Price (MWK)' : 'Value or summary',
-            controller: _value),
+        SwivtInput(label: 'Details', controller: _detail),
+        SwivtInput(label: 'Value or summary', controller: _value),
         SwivtSelect(
           label: 'Status',
           value: _status,
