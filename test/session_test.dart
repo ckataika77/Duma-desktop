@@ -34,7 +34,7 @@ void main() {
     final api = FakeApi();
     final store = MemoryStore();
     await pump(tester, Session(api: api, store: store));
-    expect(find.text('Sign in to Restaurant Hub'), findsOneWidget);
+    expect(find.text('Sign in to DumaBuy'), findsOneWidget);
 
     await tester.tap(button('Sign in'));
     await tester.pumpAndSettle();
@@ -58,7 +58,7 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('sign-out')));
     await tester.pumpAndSettle();
-    expect(find.text('Sign in to Restaurant Hub'), findsOneWidget);
+    expect(find.text('Sign in to DumaBuy'), findsOneWidget);
     expect(store.values, isEmpty);
     expect(api.sent.last.$1, 'POST auth/logout');
     expect(api.sent.last.$3, 'token-1');
@@ -126,7 +126,7 @@ void main() {
     await session.refresh();
     await tester.pumpAndSettle();
     expect(find.text('Add a restaurant'), findsNothing);
-    expect(find.text('Sign in to Restaurant Hub'), findsOneWidget);
+    expect(find.text('Sign in to DumaBuy'), findsOneWidget);
     expect(find.text('Your session has ended. Sign in again.'), findsOneWidget);
     expect(store.values, isEmpty);
   });

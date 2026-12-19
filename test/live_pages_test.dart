@@ -364,7 +364,7 @@ void main() {
       'GET restaurants/1/menu/items?per_page=100':
           const ApiException(401, 'Unauthenticated.'),
     });
-    expect(find.text('Sign in to Restaurant Hub'), findsOneWidget);
+    expect(find.text('Sign in to DumaBuy'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

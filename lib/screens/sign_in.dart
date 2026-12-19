@@ -99,7 +99,7 @@ class _SignInScreenState extends State<SignInScreen> {
   Widget build(BuildContext context) {
     final (title, intro, submit) = switch (_step) {
       _Step.signIn => (
-          'Sign in to Restaurant Hub',
+          'Sign in to DumaBuy',
           'Use the email or phone number of your DumaBuy account.',
           'Sign in'
         ),

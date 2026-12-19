@@ -1,7 +1,9 @@
-# DumaBuy Restaurant Hub
+# DumaBuy for Windows
 
-The Windows app restaurant owners and staff use to run their restaurant on
-DumaBuy. Flutter, talking to the DumaBuy API.
+Everything on DumaBuy that isn't ordering food: Restaurant Hub for restaurants,
+Operations for administrators, Work for companies and schools, and Catering.
+People see only the workspaces their account has. Customers order on the web and
+Android apps. Flutter, talking to the DumaBuy API.
 
 ## Running it
 
@@ -21,7 +23,8 @@ A build for real users must name the hosted API with `API_URL`.
 ## Layout
 
 - `lib/data`: calling the API, and who is signed in
-- `lib/screens`: the hub, sign-in, and one file per section
+- `lib/screens`: sign-in, the hub with its sidebar, what each workspace offers
+  (`workspaces.dart`), and the sections
 - `lib/widgets`, `lib/theme`: shared pieces and colours
 
 ## Rules

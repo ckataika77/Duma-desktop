@@ -7,8 +7,11 @@ import '../../widgets/common.dart';
 import '../../widgets/forms.dart';
 import '../../widgets/live.dart';
 import 'account.dart';
+import 'restaurants_page.dart';
+import 'work.dart';
 
-/// The restaurant's public profile, the user's account, and their devices.
+/// The restaurant's or institution's profile, the user's account, and their
+/// devices. Outside the Restaurant Hub, also joining or adding a restaurant.
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
 
@@ -21,8 +24,18 @@ class _SettingsPageState extends State<SettingsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final restaurant = SessionScope.of(context).restaurant;
-    final tabs = [if (restaurant != null) 'Restaurant', 'Account', 'Devices'];
+    final session = SessionScope.of(context);
+    final hub = session.workspace == Workspace.restaurant;
+    final restaurant = hub ? session.restaurant : null;
+    final institution =
+        session.workspace == Workspace.work ? session.institution : null;
+    final tabs = [
+      if (restaurant != null) 'Restaurant',
+      if (institution != null) 'Organisation',
+      'Account',
+      'Devices',
+      if (!hub) 'Restaurants',
+    ];
     final tab = tabs.contains(_tab) ? _tab! : tabs.first;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -35,7 +48,13 @@ class _SettingsPageState extends State<SettingsPage> {
         switch (tab) {
           'Restaurant' =>
             _Restaurant(key: ValueKey(restaurant!.id), restaurant: restaurant),
+          'Organisation' => Align(
+              alignment: Alignment.topLeft,
+              child: InstitutionForm(
+                  key: ValueKey(institution!.id), institution: institution),
+            ),
           'Devices' => const DevicesTab(),
+          'Restaurants' => const RestaurantsPage(),
           _ => const AccountTab(),
         },
       ],
@@ -91,6 +110,12 @@ class _Restaurant extends StatelessWidget {
             Align(
               alignment: Alignment.topLeft,
               child: _ProfileForm(path, r, canEdit),
+            ),
+            const SizedBox(height: 24),
+            Align(
+              alignment: Alignment.topLeft,
+              child: _Cuisines(path, r, canEdit, reload,
+                  key: ValueKey('${r['cuisines']}')),
             ),
           ],
         );
@@ -173,9 +198,6 @@ class _ProfileFormState extends State<_ProfileForm> with ApiForm {
   @override
   Widget build(BuildContext context) {
     final session = SessionScope.of(context);
-    final cuisines = (widget.restaurant['cuisines'] as List? ?? const [])
-        .map((c) => c['name'])
-        .join(', ');
     return ProductForm(
       formKey: formKey,
       panel: true,
@@ -200,8 +222,6 @@ class _ProfileFormState extends State<_ProfileForm> with ApiForm {
             optional: true,
             maxLines: 5,
             validator: maxLength(2000)),
-        FormIntro('Cuisines: ${cuisines.isEmpty ? 'none' : cuisines}. '
-            'These can’t be changed in this app yet.'),
         if (error != null) InlineError(error!),
         if (widget.canEdit)
           FormSubmit(
@@ -217,6 +237,65 @@ class _ProfileFormState extends State<_ProfileForm> with ApiForm {
               then: () {
                 showToast(ScaffoldMessenger.of(context), 'Details saved');
                 session.refresh();
+              },
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// The API's public list of cuisines has no ids, and saving needs them. Only
+/// the ones already here come with one, so they can be taken off but others
+/// can't be added.
+class _Cuisines extends StatefulWidget {
+  const _Cuisines(this.path, this.restaurant, this.canEdit, this.onSaved,
+      {super.key});
+  final String path;
+  final Json restaurant;
+  final bool canEdit;
+  final VoidCallback onSaved;
+
+  @override
+  State<_Cuisines> createState() => _CuisinesState();
+}
+
+class _CuisinesState extends State<_Cuisines> with ApiForm {
+  late final _all = {
+    for (final c in widget.restaurant['cuisines'] as List? ?? const [])
+      c['id'] as int: c['name'] as String,
+  };
+  late List<int> _kept = _all.keys.toList();
+
+  @override
+  Widget build(BuildContext context) {
+    final editable = widget.canEdit && _all.isNotEmpty;
+    return ProductForm(
+      formKey: formKey,
+      panel: true,
+      children: [
+        const FormHeading('Cuisines'),
+        if (editable)
+          CheckList(
+              options: _all,
+              selected: _kept,
+              onChanged: (v) => setState(() => _kept = v))
+        else
+          FormIntro(_all.isEmpty ? 'None yet.' : _all.values.join(', ')),
+        FormIntro(editable
+            ? 'Untick one to remove it. To add another, ask DumaBuy.'
+            : 'To add a cuisine, ask DumaBuy.'),
+        if (error != null) InlineError(error!),
+        if (editable && _kept.length != _all.length)
+          FormSubmit(
+            label: 'Save cuisines',
+            busy: busy,
+            onPressed: () => send(
+              () => SessionScope.read(context).call(
+                  'PUT', '${widget.path}/cuisines', {'cuisine_ids': _kept}),
+              then: () {
+                showToast(ScaffoldMessenger.of(context), 'Cuisines saved');
+                widget.onSaved();
               },
             ),
           ),

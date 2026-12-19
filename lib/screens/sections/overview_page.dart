@@ -23,6 +23,7 @@ class OverviewPage extends StatelessWidget {
       load: () => Future.wait([
         session.list('$path/menu/items?per_page=100'),
         session.list('$path/menu/categories'),
+        session.one(path).then((r) => [r]),
         if (seesTeam) ...[
           session.list('$path/members'),
           session.list('$path/invitations'),
@@ -31,22 +32,22 @@ class OverviewPage extends StatelessWidget {
       builder: (context, data, _) {
         int count(List<Json> all, String field, Object value) =>
             all.where((x) => x[field] == value).length;
-        final [items, categories, ...team] = data;
+        final [items, categories, [profile], ...team] = data;
         final waiting =
             team.isEmpty ? 0 : count(team.last, 'status', 'pending');
         final branches = session.branches;
         final cards = [
-          _Figure(
+          Figure(
               'Menu items',
               '${items.length}',
               '${count(items, 'status', 'published')} on the menu',
               () => onNavigate('Menu')),
-          _Figure(
+          Figure(
               'Categories',
               '${categories.length}',
               '${count(categories, 'is_visible', true)} shown to customers',
               () => onNavigate('Menu')),
-          _Figure(
+          Figure(
               'Branches',
               branches == null ? '–' : '${branches.length}',
               branches == null
@@ -56,26 +57,37 @@ class OverviewPage extends StatelessWidget {
                   : '${count(branches, 'is_active', true)} shown to customers',
               () => onNavigate('Branches')),
           if (team case [final members, _])
-            _Figure(
+            Figure(
                 'Team',
                 '${members.length}',
                 '$waiting ${waiting == 1 ? 'invitation' : 'invitations'} waiting',
                 () => onNavigate('Team')),
         ];
+        final todo = [
+          if (restaurant.can(Can.editProfile)) ...[
+            if (profile['logo_url'] == null) ('Add your logo', 'Settings'),
+            if (profile['cover_url'] == null)
+              ('Add a cover photo', 'Settings'),
+          ],
+          if (restaurant.can(Can.manageBranches) &&
+              branches != null &&
+              count(branches, 'is_active', true) == 0)
+            ('Open your first branch', 'Branches'),
+          if (restaurant.canEditMenu && count(items, 'status', 'published') == 0)
+            ('Put your first item on the menu', 'Menu'),
+        ];
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (final (i, card) in cards.indexed) ...[
-                    if (i > 0) const SizedBox(width: 16),
-                    Expanded(child: card),
-                  ],
-                ],
-              ),
-            ),
+            Figures(cards),
+            if (todo.isNotEmpty) ...[
+              const SizedBox(height: 28),
+              const PartHeading('Still to do'),
+              RowsPanel(rows: [
+                for (final (label, section) in todo)
+                  LiveRow(title: label, onTap: () => onNavigate(section)),
+              ]),
+            ],
             const SizedBox(height: 28),
             const PartHeading('Your branches'),
             RowsPanel(
@@ -113,37 +125,4 @@ class OverviewPage extends StatelessWidget {
       },
     );
   }
-}
-
-class _Figure extends StatelessWidget {
-  const _Figure(this.label, this.value, this.note, this.onTap);
-  final String label;
-  final String value;
-  final String note;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-        button: true,
-        child: Tap(
-          onTap: onTap,
-          color: SwivtColors.card,
-          hoverColor: SwivtColors.sidebar,
-          radius: SwivtRadius.card,
-          border: Border.all(color: SwivtColors.line),
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(label, style: sans(13, color: SwivtColors.text3)),
-              const SizedBox(height: 10),
-              Text(value,
-                  style: sans(28,
-                      weight: FontWeight.w500, height: 1, tabular: true)),
-              const SizedBox(height: 10),
-              Text(note, style: sans(12, color: SwivtColors.text3)),
-            ],
-          ),
-        ),
-      );
 }

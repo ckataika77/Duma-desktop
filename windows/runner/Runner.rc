@@ -90,12 +90,12 @@ BEGIN
         BLOCK "040904e4"
         BEGIN
             VALUE "CompanyName", "DumaBuy" "\0"
-            VALUE "FileDescription", "DumaBuy Restaurant Hub" "\0"
+            VALUE "FileDescription", "DumaBuy" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "duma_desktop" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 DumaBuy. All rights reserved." "\0"
             VALUE "OriginalFilename", "duma_desktop.exe" "\0"
-            VALUE "ProductName", "DumaBuy Restaurant Hub" "\0"
+            VALUE "ProductName", "DumaBuy" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

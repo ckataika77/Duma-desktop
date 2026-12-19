@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'data/session.dart';
-import 'screens/restaurant_hub.dart';
+import 'screens/hub.dart';
 import 'screens/sign_in.dart';
 import 'theme/swivt_theme.dart';
 
@@ -45,7 +45,7 @@ class _SwivtDesktopAppState extends State<SwivtDesktopApp> {
     return SessionScope(
       session: widget.session,
       child: MaterialApp(
-        title: 'DumaBuy Restaurant Hub',
+        title: 'DumaBuy',
         debugShowCheckedModeBanner: false,
         theme: buildSwivtTheme(),
         navigatorKey: _navigator,
@@ -53,7 +53,7 @@ class _SwivtDesktopAppState extends State<SwivtDesktopApp> {
           final session = SessionScope.of(context);
           if (!session.ready) return const Scaffold();
           return session.signedIn
-              ? const RestaurantHub()
+              ? const Hub()
               : const SignInScreen();
         }),
       ),

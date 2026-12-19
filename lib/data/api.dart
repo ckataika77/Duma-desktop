@@ -16,13 +16,20 @@ const apiUrl = String.fromEnvironment(
 typedef Json = Map<String, dynamic>;
 
 class ApiException implements Exception {
-  const ApiException(this.status, this.message,
-      {this.code = '', this.retryAfter});
+  const ApiException(
+    this.status,
+    this.message, {
+    this.code = '',
+    this.retryAfter,
+  });
 
   /// Reads the API's `{message, code, errors?}` reply. A validation failure
   /// gives its first field error, which is the part someone can act on.
-  factory ApiException.fromBody(int status, String body,
-      {Duration? retryAfter}) {
+  factory ApiException.fromBody(
+    int status,
+    String body, {
+    Duration? retryAfter,
+  }) {
     var message = 'Something went wrong. Please try again';
     var code = '';
     try {
@@ -92,11 +99,19 @@ class Api {
   ///
   /// A read the API was too busy for is tried once more when the wait it asks
   /// for is short. Changes never are.
-  Future<Json> send(String method, String path,
-      {Json? body, String? token}) async {
-    Future<Json> request() => _request(method, path, token,
-        type: 'application/json',
-        body: body == null ? null : utf8.encode(jsonEncode(body)));
+  Future<Json> send(
+    String method,
+    String path, {
+    Json? body,
+    String? token,
+  }) async {
+    Future<Json> request() => _request(
+      method,
+      path,
+      token,
+      type: 'application/json',
+      body: body == null ? null : utf8.encode(jsonEncode(body)),
+    );
     try {
       return await request();
     } on ApiException catch (e) {
@@ -108,34 +123,84 @@ class Api {
   }
 
   /// Posts [file] as the form field [field], with any other [fields].
-  Future<Json> upload(String path, String field, UploadFile file,
-      {Map<String, String> fields = const {}, String? token}) {
-    final boundary = 'duma-${Random.secure().nextInt(1 << 32)}'
+  Future<Json> upload(
+    String path,
+    String field,
+    UploadFile file, {
+    Map<String, String> fields = const {},
+    String? token,
+  }) {
+    final boundary =
+        'duma-${Random.secure().nextInt(1 << 32)}'
         '${DateTime.now().microsecondsSinceEpoch}';
     // Quotes and line breaks would end the header early.
     final name = file.name.replaceAll(RegExp(r'["\r\n]'), '_');
     final body = BytesBuilder();
     void text(String s) => body.add(utf8.encode(s));
-    fields.forEach((k, v) => text('--$boundary\r\n'
-        'Content-Disposition: form-data; name="$k"\r\n\r\n$v\r\n'));
-    text('--$boundary\r\nContent-Disposition: form-data; name="$field"; '
-        'filename="$name"\r\nContent-Type: application/octet-stream\r\n\r\n');
+    fields.forEach(
+      (k, v) => text(
+        '--$boundary\r\n'
+        'Content-Disposition: form-data; name="$k"\r\n\r\n$v\r\n',
+      ),
+    );
+    text(
+      '--$boundary\r\nContent-Disposition: form-data; name="$field"; '
+      'filename="$name"\r\nContent-Type: application/octet-stream\r\n\r\n',
+    );
     body.add(file.bytes);
     text('\r\n--$boundary--\r\n');
-    return _request('POST', path, token,
-        type: 'multipart/form-data; boundary=$boundary',
-        body: body.takeBytes(),
-        limit: const Duration(minutes: 3));
+    return _request(
+      'POST',
+      path,
+      token,
+      type: 'multipart/form-data; boundary=$boundary',
+      body: body.takeBytes(),
+      limit: const Duration(minutes: 3),
+    );
   }
 
-  Future<Json> _request(String method, String path, String? token,
-      {required String type,
-      List<int>? body,
-      Duration limit = const Duration(seconds: 30)}) async {
+  /// Gets a file. Throws what [send] throws.
+  Future<Uint8List> download(String path, {String? token}) => _exchange(
+    'GET',
+    path,
+    token,
+    type: 'application/json',
+    limit: const Duration(minutes: 3),
+  );
+
+  Future<Json> _request(
+    String method,
+    String path,
+    String? token, {
+    required String type,
+    List<int>? body,
+    Duration limit = const Duration(seconds: 30),
+  }) async {
+    final reply = await _exchange(
+      method,
+      path,
+      token,
+      type: type,
+      body: body,
+      limit: limit,
+    );
+    return reply.isEmpty ? {} : jsonDecode(utf8.decode(reply)) as Json;
+  }
+
+  Future<Uint8List> _exchange(
+    String method,
+    String path,
+    String? token, {
+    required String type,
+    List<int>? body,
+    required Duration limit,
+  }) async {
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 8);
     try {
-      final request =
-          await client.openUrl(method, Uri.parse('$baseUrl/api/v1/$path'));
+      final request = await client.openUrl(
+        method,
+        Uri.parse('$baseUrl/api/v1/$path'),
+      );
       request.headers.set(HttpHeaders.acceptHeader, 'application/json');
       if (token != null) {
         request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
@@ -146,16 +211,21 @@ class Api {
         request.add(body);
       }
       final response = await request.close().timeout(limit);
-      final text = await response.transform(utf8.decoder).join().timeout(limit);
+      final reply = BytesBuilder(copy: false);
+      await response.forEach(reply.add).timeout(limit);
       if (response.statusCode < 200 || response.statusCode > 299) {
         final wait = response.statusCode == 429
             ? int.tryParse(
-                response.headers.value(HttpHeaders.retryAfterHeader) ?? '')
+                response.headers.value(HttpHeaders.retryAfterHeader) ?? '',
+              )
             : null;
-        throw ApiException.fromBody(response.statusCode, text,
-            retryAfter: wait == null ? null : Duration(seconds: wait));
+        throw ApiException.fromBody(
+          response.statusCode,
+          utf8.decode(reply.takeBytes(), allowMalformed: true),
+          retryAfter: wait == null ? null : Duration(seconds: wait),
+        );
       }
-      return text.isEmpty ? {} : jsonDecode(text) as Json;
+      return reply.takeBytes();
     } finally {
       client.close(force: true);
     }

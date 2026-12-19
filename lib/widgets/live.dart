@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -194,6 +195,92 @@ Future<bool> confirm(BuildContext context,
     ) ??
     false;
 
+/// Like [confirm], but also asks why and sends it: [request] gets the reason,
+/// or null when none was given. Stays open if that fails. Gives whether it
+/// worked.
+Future<bool> askWhy(BuildContext context,
+    {required String title,
+    required String text,
+    required String action,
+    required String done,
+    required Future<void> Function(String? why) request,
+    String label = 'Reason',
+    int max = 1000,
+    bool optional = false}) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final worked = await showSwivtDialog<bool>(context,
+      title: title,
+      builder: (_) => _WhyForm(
+          text: text,
+          action: action,
+          request: request,
+          label: optional ? '$label (optional)' : label,
+          max: max,
+          optional: optional));
+  if (worked == true) showToast(messenger, done);
+  return worked == true;
+}
+
+class _WhyForm extends StatefulWidget {
+  const _WhyForm(
+      {required this.text,
+      required this.action,
+      required this.request,
+      required this.label,
+      required this.max,
+      required this.optional});
+  final String text;
+  final String action;
+  final Future<void> Function(String? why) request;
+  final String label;
+  final int max;
+  final bool optional;
+
+  @override
+  State<_WhyForm> createState() => _WhyFormState();
+}
+
+class _WhyFormState extends State<_WhyForm> with ApiForm {
+  final _why = TextEditingController();
+
+  @override
+  void dispose() {
+    _why.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ProductForm(
+        formKey: formKey,
+        children: [
+          FormIntro(widget.text),
+          SwivtInput(
+              label: widget.label,
+              controller: _why,
+              autofocus: true,
+              optional: widget.optional,
+              maxLines: widget.max > 100 ? 5 : 1,
+              validator: maxLength(widget.max)),
+          if (error != null) InlineError(error!),
+          FormSubmit(
+              label: widget.action,
+              busy: busy,
+              onPressed: () => send(() => widget.request(textOrNull(_why)))),
+        ],
+      );
+}
+
+/// Opens a document someone sent, which the API keeps at [path].
+Future<void> viewDocument(
+    BuildContext context, String path, String name) async {
+  final session = SessionScope.read(context);
+  await act(context, () async => openDocument(name, await session.download(path)));
+}
+
+/// Replaced in tests.
+Future<void> Function(String name, List<int> bytes) openDocument =
+    openDocumentFile;
+
 /// Asks for a file to upload. Replaced in tests.
 Future<UploadFile?> Function(List<String> extensions) pickFile =
     (extensions) async {
@@ -318,6 +405,183 @@ class Pager extends StatelessWidget {
             ],
           ),
         );
+}
+
+/// A long list the API searches and sends a page at a time. Opening a row
+/// shows [detail] in its place, and the list is read again on the way back.
+class SearchList extends StatefulWidget {
+  const SearchList(
+      {super.key,
+      required this.path,
+      required this.hint,
+      required this.statuses,
+      required this.empty,
+      required this.row,
+      required this.detail});
+  final String path;
+  final String hint;
+
+  /// The API's status for each filter; null for all of them. The first is
+  /// chosen to begin with.
+  final Map<String, String?> statuses;
+  final String empty;
+  final LiveRow Function(Json item, VoidCallback open) row;
+  final Widget Function(int id, VoidCallback back) detail;
+
+  @override
+  State<SearchList> createState() => _SearchListState();
+}
+
+class _SearchListState extends State<SearchList> {
+  final _search = TextEditingController();
+  Timer? _typing;
+  String _words = '';
+  late String _status = widget.statuses.keys.first;
+  int _page = 0;
+  int? _open;
+
+  @override
+  void dispose() {
+    _typing?.cancel();
+    _search.dispose();
+    super.dispose();
+  }
+
+  /// Searches once typing stops, so the API isn't asked for every letter.
+  void _type(String text) {
+    _typing?.cancel();
+    _typing = Timer(const Duration(milliseconds: 400), () {
+      if (!mounted) return;
+      setState(() {
+        _words = text.trim();
+        _page = 0;
+      });
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_open case final id?) {
+      return widget.detail(id, () => setState(() => _open = null));
+    }
+    final session = SessionScope.of(context);
+    final status = widget.statuses[_status];
+    final query = Uri(queryParameters: {
+      'per_page': '25',
+      'page': '${_page + 1}',
+      if (_words.isNotEmpty) 'q': _words,
+      'status': ?status,
+    }).query;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SwivtInput(
+            label: 'Search',
+            controller: _search,
+            hint: widget.hint,
+            optional: true,
+            onChanged: _type),
+        const SizedBox(height: 16),
+        Tabs(
+          labels: widget.statuses.keys.toList(),
+          active: _status,
+          onSelect: (s) => setState(() {
+            _status = s;
+            _page = 0;
+          }),
+        ),
+        const SizedBox(height: 16),
+        ApiView(
+          key: ValueKey(query),
+          load: () => session.call('GET', '${widget.path}?$query'),
+          builder: (context, reply, _) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              RowsPanel(empty: widget.empty, rows: [
+                for (final item in (reply['data'] as List).cast<Json>())
+                  widget.row(
+                      item, () => setState(() => _open = item['id'] as int)),
+              ]),
+              Pager(
+                  page: _page,
+                  pages: (reply['meta'] as Map?)?['last_page'] as int? ?? 1,
+                  onPage: (p) => setState(() => _page = p)),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// A count on an overview page, and the section it comes from.
+class Figure extends StatelessWidget {
+  const Figure(this.label, this.value, this.note, this.onTap, {super.key});
+  final String label;
+  final String value;
+  final String note;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        child: Tap(
+          onTap: onTap,
+          color: SwivtColors.card,
+          hoverColor: SwivtColors.sidebar,
+          radius: SwivtRadius.card,
+          border: Border.all(color: SwivtColors.line),
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label, style: sans(13, color: SwivtColors.text3)),
+              const SizedBox(height: 10),
+              Text(value,
+                  style: sans(28,
+                      weight: FontWeight.w500, height: 1, tabular: true)),
+              const SizedBox(height: 10),
+              Text(note, style: sans(12, color: SwivtColors.text3)),
+            ],
+          ),
+        ),
+      );
+}
+
+/// [Figure]s side by side, all as tall as the tallest.
+class Figures extends StatelessWidget {
+  const Figures(this.figures, {super.key});
+  final List<Figure> figures;
+
+  @override
+  Widget build(BuildContext context) => IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (i, figure) in figures.indexed) ...[
+              if (i > 0) const SizedBox(width: 16),
+              Expanded(child: figure),
+            ],
+          ],
+        ),
+      );
+}
+
+/// Goes back from one thing to the list it is in.
+class BackLink extends StatelessWidget {
+  const BackLink(this.label, this.onTap, {super.key});
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 16),
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: OutlineAction(
+              label: label, icon: LucideIcons.arrowLeft, onTap: onTap),
+        ),
+      );
 }
 
 /// A card of rows with lines between them, or [empty] when there are none.

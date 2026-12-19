@@ -31,6 +31,8 @@ class FakeApi extends Api {
               restaurant(1, 'Basil & Bloom'),
             ],
           },
+          'GET restaurants/1': {'data': restaurant(1, 'Basil & Bloom')},
+          'GET restaurants/2': {'data': restaurant(2, 'Lake Grill')},
           'POST auth/login': {
             'data': {
               'user': user,

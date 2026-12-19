@@ -5,124 +5,57 @@ import '../data/api.dart';
 import '../data/session.dart';
 import '../theme/swivt_theme.dart';
 import '../widgets/common.dart';
+import '../widgets/forms.dart';
 import '../widgets/live.dart';
 import 'sections/branches_page.dart';
 import 'sections/menu_page.dart';
+import 'sections/operations.dart';
 import 'sections/overview_page.dart';
 import 'sections/restaurants_page.dart';
+import 'sections/review.dart';
 import 'sections/settings_page.dart';
 import 'sections/team_page.dart';
+import 'sections/work.dart';
+import 'workspaces.dart';
 
-/// Sidebar groups of the Restaurant Hub, as in the Duma-web redesign.
-const _groups = <(String, List<(IconData, String)>)>[
-  (
-    'Kitchen',
-    [
-      (LucideIcons.layoutDashboard, 'Overview'),
-      (LucideIcons.shoppingBag, 'Orders'),
-      (LucideIcons.utensilsCrossed, 'Menu'),
-      (LucideIcons.star, 'Reviews'),
-    ]
-  ),
-  (
-    'Business',
-    [
-      (LucideIcons.chartColumn, 'Analytics'),
-      (LucideIcons.walletCards, 'Payouts'),
-      (LucideIcons.zap, 'Promotions'),
-      (LucideIcons.packageCheck, 'Reports'),
-    ]
-  ),
-  (
-    'Team',
-    [
-      (LucideIcons.usersRound, 'Team'),
-      (LucideIcons.store, 'Restaurants'),
-      (LucideIcons.mapPin, 'Branches'),
-    ]
-  ),
-];
-
-/// What a member needs to be offered a section. Anyone gets the rest. The API
-/// still checks every request.
-const _needs = {
-  'Orders': Can.orders,
-  'Analytics': Can.finance,
-  'Payouts': Can.finance,
-  'Reports': Can.finance,
-  'Promotions': Can.manageMenu,
-  'Team': Can.manageStaff,
-};
-
-/// The line under each title.
-const _about = {
-  'Orders': 'New and past orders at your branches',
-  'Menu': 'Items, prices, extras and what each branch has',
-  'Reviews': 'What customers say about you',
-  'Analytics': 'How your restaurant is doing',
-  'Payouts': 'Money paid out to your restaurant',
-  'Promotions': 'Offers and discounts',
-  'Reports': 'Figures to keep for your records',
-  'Team': 'Who can work in your restaurant, and what they can do',
-  'Restaurants': 'The restaurants you belong to, and adding another',
-  'Branches': 'Your locations, opening hours and delivery',
-  'Settings': 'Your restaurant’s profile and your account',
-};
-
-/// Sections the API has nothing for yet.
-const _soon = {
-  'Orders': (
-    'Orders aren’t available yet',
-    'Customers can’t order on DumaBuy yet. When they can, new and past orders for your branches will be here.'
-  ),
-  'Reviews': (
-    'Reviews aren’t available yet',
-    'Customers can’t leave reviews yet. They will start once ordering does.'
-  ),
-  'Analytics': (
-    'Analytics aren’t available yet',
-    'Sales and best sellers will show here once you have orders to count.'
-  ),
-  'Payouts': (
-    'Payouts aren’t available yet',
-    'Your balance and payments to you will show here once customers can pay on DumaBuy.'
-  ),
-  'Promotions': (
-    'Promotions aren’t available yet',
-    'You’ll be able to set up offers and discounts here.'
-  ),
-  'Reports': (
-    'Reports aren’t available yet',
-    'You’ll be able to download your sales and payouts here.'
-  ),
-};
-
-IconData _iconOf(String section) => [
-      for (final (_, links) in _groups) ...links,
-    ].firstWhere((l) => l.$2 == section).$1;
-
-bool _offered(String section, MyRestaurant? restaurant) {
-  final need = _needs[section];
-  return need == null || restaurant == null || restaurant.can(need);
+/// The groups this user is offered in the open workspace.
+List<(String, List<Section>)> _offered(Session session) {
+  final restaurant = session.restaurant;
+  return [
+    for (final (label, links) in sections[session.workspace]!)
+      (
+        label,
+        [
+          for (final l in links)
+            if (l.need == null || restaurant == null || restaurant.can(l.need!))
+              l,
+        ],
+      ),
+  ];
 }
 
-/// The signed-in user's Restaurant Hub workspace: a fixed sidebar and a
-/// scrolling main area.
-class RestaurantHub extends StatefulWidget {
-  const RestaurantHub({super.key});
+/// The open workspace: a fixed sidebar and a scrolling main area.
+class Hub extends StatefulWidget {
+  const Hub({super.key});
 
   @override
-  State<RestaurantHub> createState() => _RestaurantHubState();
+  State<Hub> createState() => _HubState();
 }
 
-class _RestaurantHubState extends State<RestaurantHub> {
+class _HubState extends State<Hub> {
   String _chosen = 'Overview';
 
-  /// Switching restaurant can mean a role without the section that was open.
-  String get _active =>
-      _offered(_chosen, SessionScope.of(context).restaurant)
-          ? _chosen
-          : 'Overview';
+  /// Switching workspace or restaurant can leave the section that was open
+  /// behind.
+  Section get _active =>
+      [
+        for (final (_, links) in _offered(SessionScope.of(context))) ...links,
+        settingsSection,
+      ].firstWhere(
+        (l) => l.name == _chosen,
+        orElse: () =>
+            sections[SessionScope.of(context).workspace]!.first.$2.first,
+      );
 
   final _scroll = ScrollController();
 
@@ -132,6 +65,11 @@ class _RestaurantHubState extends State<RestaurantHub> {
     if (_scroll.hasClients) _scroll.jumpTo(0);
   }
 
+  void _openWorkspace(Workspace workspace) {
+    _go('Overview');
+    SessionScope.read(context).openWorkspace(workspace);
+  }
+
   @override
   void dispose() {
     _scroll.dispose();
@@ -139,33 +77,92 @@ class _RestaurantHubState extends State<RestaurantHub> {
   }
 
   Widget _section(Session session) {
-    if (_soon[_active] case (final title, final text)) {
-      return ComingSoon(icon: _iconOf(_active), title: title, text: text);
+    final active = _active;
+    if (active.soon case (final title, final text)) {
+      return ComingSoon(icon: active.icon, title: title, text: text);
     }
-    final restaurant = session.restaurant;
-    if (const {'Overview', 'Menu', 'Team', 'Branches'}.contains(_active)) {
-      if (restaurant == null) return _noRestaurant(session);
-      return KeyedSubtree(
-        key: ValueKey(restaurant.id),
-        child: switch (_active) {
-          'Overview' => OverviewPage(restaurant: restaurant, onNavigate: _go),
-          'Menu' => MenuPage(restaurant: restaurant),
-          'Team' => TeamPage(restaurant: restaurant),
-          _ => BranchesPage(restaurant: restaurant),
-        },
-      );
-    }
-    return _active == 'Restaurants'
-        ? const RestaurantsPage()
-        : const SettingsPage();
+    if (active == settingsSection) return const SettingsPage();
+    return switch (session.workspace) {
+      Workspace.restaurant => _restaurantSection(session, active.name),
+      Workspace.operations => switch (active.name) {
+        'Restaurants' => const OperationsRestaurants(),
+        'Applications' => const ReviewApplications(),
+        'Delivery limits' => const DeliveryLimits(),
+        'Lists' => const ReferenceLists(),
+        _ => OperationsOverview(onNavigate: _go),
+      },
+      Workspace.work => _workSection(session, active.name),
+      Workspace.catering => const SizedBox(),
+    };
   }
 
-  String _subtitle(Session session) {
-    if (_active != 'Overview') return _about[_active]!;
-    return [
-      if (session.restaurant case final r?) words(r.role),
-      if (session.branch case final b?) b['name'] as String,
-    ].join(' · ');
+  Widget _restaurantSection(Session session, String section) {
+    if (section == 'Restaurants') return const RestaurantsPage();
+    final restaurant = session.restaurant;
+    if (restaurant == null) return _noRestaurant(session);
+    return KeyedSubtree(
+      key: ValueKey(restaurant.id),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (restaurant.status != 'active') ...[
+            InlineNotice(
+              'DumaBuy has marked this restaurant as ${restaurant.status}, so you can look but not change anything.',
+            ),
+            const SizedBox(height: 24),
+          ],
+          switch (section) {
+            'Menu' => MenuPage(restaurant: restaurant),
+            'Team' => TeamPage(
+              title: 'Your team',
+              path: 'restaurants/${restaurant.id}',
+              roles: restaurant.manageableRoles,
+            ),
+            'Branches' => BranchesPage(restaurant: restaurant),
+            _ => OverviewPage(restaurant: restaurant, onNavigate: _go),
+          },
+        ],
+      ),
+    );
+  }
+
+  Widget _workSection(Session session, String section) {
+    final institution = session.institution;
+    if (institution == null) {
+      return Text(
+        session.restaurantsError ?? 'Loading…',
+        style: sans(14, color: SwivtColors.text3),
+      );
+    }
+    return KeyedSubtree(
+      key: ValueKey(institution.id),
+      child: section == 'Members'
+          ? MembersPage(institution: institution)
+          : WorkOverview(institution: institution, onNavigate: _go),
+    );
+  }
+
+  (String, String) _heading(Session session) {
+    final active = _active;
+    if (active.name != 'Overview') return (active.name, active.about);
+    return switch (session.workspace) {
+      Workspace.restaurant => (
+        'Today at ${session.restaurant?.name ?? 'your restaurant'}',
+        [
+          if (session.restaurant case final r?) words(r.role),
+          if (session.branch case final b?) b['name'] as String,
+        ].join(' · '),
+      ),
+      Workspace.operations => (
+        'DumaBuy operations',
+        'Restaurants, applications and how delivery works',
+      ),
+      Workspace.work => (
+        session.institution?.name ?? 'Your organisation',
+        words(session.institution?.role ?? ''),
+      ),
+      Workspace.catering => ('Catering', active.about),
+    };
   }
 
   Widget _noRestaurant(Session session) {
@@ -176,16 +173,18 @@ class _RestaurantHubState extends State<RestaurantHub> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-              session.restaurants != null
-                  ? 'Add or join a restaurant first.'
-                  : error ?? 'Loading…',
-              style: sans(14, color: SwivtColors.text3)),
+            session.restaurants != null
+                ? 'Add or join a restaurant first.'
+                : error ?? 'Loading…',
+            style: sans(14, color: SwivtColors.text3),
+          ),
           const SizedBox(height: 16),
           if (session.restaurants != null)
             PrimaryAction(
-                label: 'Go to Restaurants',
-                icon: null,
-                onTap: () => _go('Restaurants'))
+              label: 'Go to Restaurants',
+              icon: null,
+              onTap: () => _go('Restaurants'),
+            )
           else if (error != null)
             OutlineAction(label: 'Try again', onTap: session.refresh),
         ],
@@ -195,13 +194,14 @@ class _RestaurantHubState extends State<RestaurantHub> {
 
   @override
   Widget build(BuildContext context) {
-    final overview = _active == 'Overview';
     final session = SessionScope.of(context);
+    final active = _active.name;
+    final (title, subtitle) = _heading(session);
     return Scaffold(
       body: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _Sidebar(active: _active, onSelect: _go),
+          _Sidebar(active: active, onSelect: _go, onWorkspace: _openWorkspace),
           Expanded(
             child: SingleChildScrollView(
               controller: _scroll,
@@ -214,14 +214,12 @@ class _RestaurantHubState extends State<RestaurantHub> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        _PageHeader(
-                          title: overview
-                              ? 'Today at ${session.restaurant?.name ?? 'your restaurant'}'
-                              : _active,
-                          subtitle: _subtitle(session),
-                        ),
+                        _PageHeader(title: title, subtitle: subtitle),
                         const SizedBox(height: 32),
-                        KeyedSubtree(key: ValueKey(_active), child: _section(session)),
+                        KeyedSubtree(
+                          key: ValueKey((session.workspace, active)),
+                          child: _section(session),
+                        ),
                       ],
                     ),
                   ),
@@ -251,30 +249,32 @@ class _PageHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(dayText(DateTime.now()),
-              style: sans(14, color: SwivtColors.text3)),
-          const SizedBox(height: 6),
-          Text(title, style: sans(28, weight: FontWeight.w500, height: 1.25)),
-          const SizedBox(height: 6),
-          Text(subtitle, style: sans(14, color: SwivtColors.text3)),
-        ],
-      );
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(dayText(DateTime.now()), style: sans(14, color: SwivtColors.text3)),
+      const SizedBox(height: 6),
+      Text(title, style: sans(28, weight: FontWeight.w500, height: 1.25)),
+      const SizedBox(height: 6),
+      Text(subtitle, style: sans(14, color: SwivtColors.text3)),
+    ],
+  );
 }
 
 class _Sidebar extends StatelessWidget {
-  const _Sidebar({required this.active, required this.onSelect});
+  const _Sidebar({
+    required this.active,
+    required this.onSelect,
+    required this.onWorkspace,
+  });
   final String active;
   final ValueChanged<String> onSelect;
+  final ValueChanged<Workspace> onWorkspace;
 
   @override
   Widget build(BuildContext context) {
-    final restaurant = SessionScope.of(context).restaurant;
-    final groups = [
-      for (final (label, links) in _groups)
-        (label, links.where((l) => _offered(l.$2, restaurant)).toList()),
-    ];
+    final session = SessionScope.of(context);
+    final workspace = session.workspace;
+    final groups = _offered(session);
     return Container(
       width: 256,
       decoration: const BoxDecoration(
@@ -284,27 +284,51 @@ class _Sidebar extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Padding(
-            padding: EdgeInsets.fromLTRB(12, 16, 12, 8),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 16, 12, 8),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Padding(
+                const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 8),
                   child: Align(
-                      alignment: Alignment.centerLeft, child: BrandMark()),
+                    alignment: Alignment.centerLeft,
+                    child: BrandMark(),
+                  ),
                 ),
-                SizedBox(height: 16),
-                _RestaurantPicker(),
-                SizedBox(height: 8),
-                _BranchPicker(),
+                const SizedBox(height: 16),
+                if (session.workspaces.length > 1 ||
+                    workspace != Workspace.restaurant)
+                  _Picker(
+                    icon: LucideIcons.layers,
+                    label: 'Workspace',
+                    value: workspace.label,
+                    tooltip: 'Switch workspace',
+                    options: {
+                      for (final w in session.workspaces)
+                        w.index: (w.label, ''),
+                    },
+                    selected: workspace.index,
+                    onSelected: (i) => onWorkspace(Workspace.values[i]),
+                  ),
+                if (workspace == Workspace.restaurant) ...[
+                  if (session.workspaces.length > 1) const SizedBox(height: 8),
+                  const _RestaurantPicker(),
+                  const SizedBox(height: 8),
+                  const _BranchPicker(),
+                ],
+                if (workspace == Workspace.work) ...[
+                  const SizedBox(height: 8),
+                  const _InstitutionPicker(),
+                ],
               ],
             ),
           ),
           Expanded(
             child: ScrollConfiguration(
-              behavior:
-                  ScrollConfiguration.of(context).copyWith(scrollbars: false),
+              behavior: ScrollConfiguration.of(
+                context,
+              ).copyWith(scrollbars: false),
               child: ListView(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 children: [
@@ -315,10 +339,12 @@ class _Sidebar extends StatelessWidget {
                         alignment: Alignment.centerLeft,
                         padding: const EdgeInsets.symmetric(horizontal: 8),
                         margin: const EdgeInsets.only(top: 4),
-                        child: Text(label,
-                            style: sans(12, color: SwivtColors.text3)),
+                        child: Text(
+                          label,
+                          style: sans(12, color: SwivtColors.text3),
+                        ),
                       ),
-                      for (final (icon, item) in links)
+                      for (final Section(:icon, name: item) in links)
                         Padding(
                           padding: const EdgeInsets.only(bottom: 2),
                           child: _NavButton(
@@ -399,8 +425,11 @@ class _Picker extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(child: _lines(label, value, labelFirst: true)),
           if (several)
-            const Icon(LucideIcons.chevronsUpDown,
-                size: 14, color: SwivtColors.text3),
+            const Icon(
+              LucideIcons.chevronsUpDown,
+              size: 14,
+              color: SwivtColors.text3,
+            ),
         ],
       ),
     );
@@ -420,8 +449,11 @@ class _Picker extends StatelessWidget {
                 children: [
                   Expanded(child: _lines(about, name)),
                   if (id == selected)
-                    const Icon(LucideIcons.check,
-                        size: 14, color: SwivtColors.ink),
+                    const Icon(
+                      LucideIcons.check,
+                      size: 14,
+                      color: SwivtColors.ink,
+                    ),
                 ],
               ),
             ),
@@ -434,14 +466,18 @@ class _Picker extends StatelessWidget {
   static Widget _lines(String small, String name, {bool labelFirst = false}) {
     final texts = [
       if (small.isNotEmpty)
-        Text(small,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: sans(12, color: SwivtColors.text3, height: 1.3)),
-      Text(name,
+        Text(
+          small,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: sans(13, weight: FontWeight.w500, height: 1.3)),
+          style: sans(12, color: SwivtColors.text3, height: 1.3),
+        ),
+      Text(
+        name,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: sans(13, weight: FontWeight.w500, height: 1.3),
+      ),
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -476,6 +512,28 @@ class _RestaurantPicker extends StatelessWidget {
   }
 }
 
+class _InstitutionPicker extends StatelessWidget {
+  const _InstitutionPicker();
+
+  @override
+  Widget build(BuildContext context) {
+    final session = SessionScope.of(context);
+    final now = session.institution;
+    return _Picker(
+      icon: LucideIcons.building2,
+      label: now == null ? 'Organisation' : 'Organisation · ${words(now.role)}',
+      value: now?.name ?? 'Loading…',
+      tooltip: 'Switch organisation',
+      options: {
+        for (final i in session.institutions ?? const <MyInstitution>[])
+          i.id: (i.name, words(i.role)),
+      },
+      selected: now?.id,
+      onSelected: session.chooseInstitution,
+    );
+  }
+}
+
 /// Only the branches this member may work at.
 class _BranchPicker extends StatelessWidget {
   const _BranchPicker();
@@ -489,7 +547,9 @@ class _BranchPicker extends StatelessWidget {
     final failed = all == null && session.branchesError != null;
     final picker = _Picker(
       icon: LucideIcons.mapPin,
-      label: now != null && now['is_active'] != true ? 'Branch · Off' : 'Branch',
+      label: now != null && now['is_active'] != true
+          ? 'Branch · Off'
+          : 'Branch',
       value: all == null
           ? (failed ? 'Couldn’t load. Try again' : 'Loading…')
           : now?['name'] as String? ?? 'No branch yet',
@@ -540,9 +600,13 @@ class _NavButton extends StatelessWidget {
             children: [
               Icon(icon, size: 16, color: SwivtColors.text3),
               const SizedBox(width: 10),
-              Text(label,
-                  style: sans(13,
-                      weight: active ? FontWeight.w500 : FontWeight.w400)),
+              Expanded(
+                child: Text(label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: sans(13,
+                        weight: active ? FontWeight.w500 : FontWeight.w400)),
+              ),
             ],
           ),
         ),
@@ -566,23 +630,31 @@ class _Profile extends StatelessWidget {
             height: 32,
             alignment: Alignment.center,
             decoration: const BoxDecoration(
-                color: SwivtColors.raised, shape: BoxShape.circle),
-            child: Text(_initials(session.name),
-                style: sans(12, weight: FontWeight.w500)),
+              color: SwivtColors.raised,
+              shape: BoxShape.circle,
+            ),
+            child: Text(
+              _initials(session.name),
+              style: sans(12, weight: FontWeight.w500),
+            ),
           ),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(session.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: sans(13, weight: FontWeight.w500, height: 1.2)),
-                Text(session.contact,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: sans(12, color: SwivtColors.text3, height: 1.2)),
+                Text(
+                  session.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: sans(13, weight: FontWeight.w500, height: 1.2),
+                ),
+                Text(
+                  session.contact,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: sans(12, color: SwivtColors.text3, height: 1.2),
+                ),
               ],
             ),
           ),
@@ -595,8 +667,11 @@ class _Profile extends StatelessWidget {
               hoverColor: SwivtColors.raised,
               child: const SizedBox.square(
                 dimension: 32,
-                child: Icon(LucideIcons.logOut,
-                    size: 16, color: SwivtColors.text3),
+                child: Icon(
+                  LucideIcons.logOut,
+                  size: 16,
+                  color: SwivtColors.text3,
+                ),
               ),
             ),
           ),

@@ -41,7 +41,7 @@ class RestaurantsPage extends StatelessWidget {
             label: 'Join with a code',
             onTap: () async {
               if (await showSwivtDialog<bool>(context,
-                      title: 'Join a restaurant',
+                      title: 'Join a team',
                       builder: (_) => const _JoinForm()) ==
                   true) {
                 await session.refresh();

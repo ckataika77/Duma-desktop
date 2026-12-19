@@ -1,0 +1,179 @@
+import 'package:duma_desktop/data/api.dart';
+import 'package:duma_desktop/data/session.dart';
+import 'package:duma_desktop/main.dart';
+import 'package:duma_desktop/screens/workspaces.dart';
+import 'package:duma_desktop/widgets/forms.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'fakes.dart';
+
+void main() {
+  setUp(() {
+    final binding = TestWidgetsFlutterBinding.ensureInitialized();
+    binding.platformDispatcher.views.first
+      ..physicalSize = const Size(1440, 900)
+      ..devicePixelRatio = 1;
+  });
+
+  Future<(FakeApi, Session)> open(WidgetTester tester,
+      {List<String> roles = const ['customer'],
+      bool owner = false,
+      String? work,
+      Map<String, Object> replies = const {},
+      Map<String, String> saved = const {}}) async {
+    final api = FakeApi({
+      'GET me': {
+        'data': {...FakeApi.user, 'roles': roles},
+      },
+      if (!owner) 'GET restaurants': {'data': <Object>[]},
+      if (work != null)
+        'GET institutions': {
+          'data': [
+            {
+              'id': 4,
+              'name': 'Acme Malawi',
+              'type': 'company',
+              'status': 'active',
+              'my_membership': {'id': 9, 'role': work},
+            },
+          ],
+        },
+      ...replies,
+    });
+    final session =
+        Session(api: api, store: MemoryStore({'token': 't', ...saved}));
+    await session.restore();
+    await tester.pumpWidget(SwivtDesktopApp(session: session));
+    await tester.pumpAndSettle();
+    return (api, session);
+  }
+
+  Future<void> tap(WidgetTester tester, Finder f) async {
+    await tester.ensureVisible(f);
+    await tester.pumpAndSettle();
+    await tester.tap(f);
+    await tester.pumpAndSettle();
+  }
+
+  Finder nav(String name) => find.byKey(ValueKey('nav-$name'));
+
+  testWidgets('each account only has its own workspaces', (tester) async {
+    for (final (roles, owner, work, expected) in [
+      (['customer'], false, null, [Workspace.restaurant]),
+      (['customer'], true, null, [Workspace.restaurant]),
+      (['admin'], false, null, [Workspace.operations]),
+      (['customer'], false, 'member', [Workspace.work]),
+      (['caterer'], false, null, [Workspace.catering]),
+      (
+        ['admin'],
+        true,
+        'manager',
+        [Workspace.restaurant, Workspace.operations, Workspace.work]
+      ),
+    ]) {
+      final (_, session) =
+          await open(tester, roles: roles, owner: owner, work: work);
+      expect(session.workspaces, expected);
+      expect(session.workspace, expected.first);
+      expect(find.byTooltip('Switch workspace'),
+          expected.length > 1 ? findsOneWidget : findsNothing);
+      expect(nav('Applications'),
+          session.workspace == Workspace.operations ? findsOne : findsNothing);
+    }
+  });
+
+  testWidgets('a saved workspace the account has lost is not opened',
+      (tester) async {
+    final (_, session) =
+        await open(tester, owner: true, saved: {'workspace': 'operations'});
+    expect(session.workspace, Workspace.restaurant);
+    expect(nav('Applications'), findsNothing);
+  });
+
+  testWidgets('switching workspace changes the sidebar and is remembered',
+      (tester) async {
+    final (_, session) = await open(tester, roles: ['admin'], owner: true);
+    await tap(tester, nav('Menu'));
+    await tap(tester, find.byTooltip('Switch workspace'));
+    await tap(tester, find.text('Operations').last);
+    expect(find.text('DumaBuy operations'), findsOneWidget);
+    expect(nav('Menu'), findsNothing);
+    expect((session.store as MemoryStore).values['workspace'], 'operations');
+  });
+
+  testWidgets('every section of every workspace opens', (tester) async {
+    for (final (workspace, roles, work) in [
+      (Workspace.operations, ['admin'], null),
+      (Workspace.work, ['customer'], 'manager'),
+      (Workspace.work, ['customer'], 'member'),
+      (Workspace.catering, ['caterer'], null),
+    ]) {
+      await open(tester, roles: roles, work: work);
+      for (final (_, links) in sections[workspace]!) {
+        for (final link in links) {
+          await tap(tester, nav(link.name));
+          expect(tester.takeException(), isNull, reason: link.name);
+          if (link.soon case (final title, _)) {
+            expect(find.text(title), findsOneWidget);
+          }
+        }
+      }
+      await tap(tester, nav('Settings'));
+      await tap(tester, find.byKey(const ValueKey('tab-Restaurants')));
+      expect(find.text('Join with a code'), findsOneWidget);
+    }
+  });
+
+  testWidgets('an administrator suspends a restaurant with a reason',
+      (tester) async {
+    final kfc = {
+      'id': 8,
+      'name': 'KFC',
+      'status': 'active',
+      'branch_count': 1,
+    };
+    final (api, _) = await open(tester, roles: ['admin'], replies: {
+      'GET admin/restaurants?per_page=25&page=1': {
+        'data': [kfc],
+        'meta': {'last_page': 1, 'total': 1},
+      },
+      'GET admin/restaurants/8': {'data': kfc},
+      'PATCH admin/restaurants/8/status':
+          const ApiException(403, 'You can’t do that.'),
+    });
+    await tap(tester, nav('Restaurants'));
+    await tap(tester, find.text('KFC'));
+    await tap(tester, find.text('Suspend'));
+    await tester.enterText(find.byType(TextFormField).last, 'Unpaid fees');
+    await tap(tester, find.widgetWithText(FormSubmit, 'Suspend'));
+    expect(find.text('You can’t do that.'), findsOneWidget);
+
+    api.replies['PATCH admin/restaurants/8/status'] = <String, dynamic>{};
+    await tap(tester, find.widgetWithText(FormSubmit, 'Suspend'));
+    expect(find.byType(FormSubmit), findsNothing);
+    expect(
+        api.sent
+            .lastWhere((s) => s.$1 == 'PATCH admin/restaurants/8/status')
+            .$2,
+        {'status': 'suspended', 'reason': 'Unpaid fees'});
+  });
+
+  testWidgets('a manager invites someone to the institution', (tester) async {
+    final (api, _) = await open(tester, work: 'manager', replies: {
+      'POST institutions/4/invitations': <String, dynamic>{},
+    });
+    await tap(tester, nav('Members'));
+    await tap(tester, find.text('Invite'));
+    expect(find.text('Branches'), findsNothing);
+    await tester.enterText(
+        find.byType(TextFormField).first, 'new@example.com');
+    await tap(tester, find.widgetWithText(FormSubmit, 'Send invitation'));
+    expect(
+        api.sent
+            .lastWhere((s) => s.$1 == 'POST institutions/4/invitations')
+            .$2,
+        {'channel': 'email', 'target': 'new@example.com', 'role': 'member'});
+    expect(api.sent.map((s) => s.$1), isNot(contains('GET institutions/4/branches')));
+  });
+}

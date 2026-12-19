@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
 
@@ -80,7 +81,41 @@ class MyRestaurant {
       };
 }
 
-/// Who is signed in, and their restaurants.
+/// A company or school the signed-in user belongs to.
+class MyInstitution {
+  MyInstitution.fromApi(Json j)
+      : id = j['id'] as int,
+        name = j['name'] as String,
+        type = j['type'] as String? ?? '',
+        status = j['status'] as String,
+        role = (j['my_membership'] as Map?)?['role'] as String? ?? '';
+
+  final int id;
+  final String name;
+  final String type;
+  final String status;
+  final String role;
+
+  bool get manages => role == 'manager';
+
+  /// The roles this user may give to or take from others.
+  List<String> get manageableRoles =>
+      manages ? const ['member', 'manager'] : const [];
+}
+
+/// The parts of the app. Each is offered only to the people it is for, and the
+/// API still checks every request.
+enum Workspace {
+  restaurant('Restaurant Hub'),
+  operations('Operations'),
+  work('Work'),
+  catering('Catering');
+
+  const Workspace(this.label);
+  final String label;
+}
+
+/// Who is signed in, and what they belong to.
 class Session extends ChangeNotifier {
   Session({this.api = const Api(), SessionStore? store})
       : store = store ?? WindowsSessionStore();
@@ -104,6 +139,57 @@ class Session extends ChangeNotifier {
 
   /// Null until they have been read.
   List<MyRestaurant>? restaurants;
+
+  /// Null until they have been read.
+  List<MyInstitution>? institutions;
+  int? _institutionId;
+
+  /// The institution being worked in: the one chosen last, or the first.
+  MyInstitution? get institution {
+    final all = institutions ?? const [];
+    return all.where((i) => i.id == _institutionId).firstOrNull ??
+        all.firstOrNull;
+  }
+
+  Future<void> chooseInstitution(int id) async {
+    _institutionId = id;
+    notifyListeners();
+    await _save();
+  }
+
+  Workspace? _workspace;
+
+  /// The workspaces this user has. Someone with no other one gets the
+  /// Restaurant Hub, where they can apply or join with a code.
+  List<Workspace> get workspaces {
+    final roles = (user['roles'] as List? ?? const []).cast<String>();
+    final others = [
+      if (roles.contains('admin')) Workspace.operations,
+      if (institutions?.isNotEmpty ?? false) Workspace.work,
+      if (roles.contains('caterer')) Workspace.catering,
+    ];
+    return [
+      if (others.isEmpty || (restaurants?.isNotEmpty ?? false))
+        Workspace.restaurant,
+      ...others,
+    ];
+  }
+
+  /// The one that is open. Until the API has said what the user has, the one
+  /// open last time.
+  Workspace get workspace {
+    final last = _workspace;
+    final mine = workspaces;
+    return last != null && (restaurants == null || mine.contains(last))
+        ? last
+        : mine.first;
+  }
+
+  Future<void> openWorkspace(Workspace workspace) async {
+    _workspace = workspace;
+    notifyListeners();
+    await _save();
+  }
 
   /// The restaurant being worked on: the one chosen last, or the first.
   MyRestaurant? get restaurant {
@@ -191,6 +277,10 @@ class Session extends ChangeNotifier {
       name = saved['name'] ?? '';
       contact = saved['contact'] ?? '';
       _restaurantId = int.tryParse(saved['restaurant'] ?? '');
+      _institutionId = int.tryParse(saved['institution'] ?? '');
+      _workspace = Workspace.values
+          .where((w) => w.name == saved['workspace'])
+          .firstOrNull;
       _branchIds = {
         for (final MapEntry(:key, :value)
             in (jsonDecode(saved['branches'] ?? '{}') as Map).entries)
@@ -204,7 +294,7 @@ class Session extends ChangeNotifier {
     await refresh();
   }
 
-  /// Re-reads the user and their restaurants. Signs out if the API has ended
+  /// Re-reads the user and what they belong to. Signs out if the API has ended
   /// the session; offline, what is on screen stays.
   Future<void> refresh() async {
     final token = _token;
@@ -212,9 +302,10 @@ class Session extends ChangeNotifier {
     restaurantsError = null;
     notifyListeners();
     try {
-      final [me, mine] = await Future.wait([
+      final [me, mine, work] = await Future.wait([
         api.send('GET', 'me', token: token),
         api.send('GET', 'restaurants', token: token),
+        api.send('GET', 'institutions', token: token),
       ]);
       // Signed out, or in as someone else, meanwhile.
       if (_token != token) return;
@@ -222,6 +313,9 @@ class Session extends ChangeNotifier {
       restaurants = [
         for (final r in mine['data'] as List)
           MyRestaurant.fromApi(r as Json),
+      ];
+      institutions = [
+        for (final i in work['data'] as List) MyInstitution.fromApi(i as Json),
       ];
       notifyListeners();
       await _save();
@@ -244,6 +338,18 @@ class Session extends ChangeNotifier {
       _asUser((token) =>
           api.upload(path, field, file, fields: fields, token: token));
 
+  /// A file only some people may see, such as an applicant's document.
+  Future<Uint8List> download(String path) =>
+      _asUser((token) => api.download(path, token: token));
+
+  /// How many things a list in the API has.
+  Future<int> count(String path) async {
+    final reply = await call(
+        'GET', '$path${path.contains('?') ? '&' : '?'}per_page=1');
+    return (reply['meta'] as Map?)?['total'] as int? ??
+        (reply['data'] as List).length;
+  }
+
   /// The `data` of a GET that returns one thing.
   Future<Json> one(String path) async =>
       (await call('GET', path))['data'] as Json;
@@ -260,7 +366,7 @@ class Session extends ChangeNotifier {
     }
   }
 
-  Future<Json> _asUser(Future<Json> Function(String token) request) async {
+  Future<T> _asUser<T>(Future<T> Function(String token) request) async {
     final token = _token;
     if (token == null) throw const ApiException(401, 'Sign in again');
     try {
@@ -289,12 +395,13 @@ class Session extends ChangeNotifier {
     final reply = await api.send('POST', 'auth/login', body: {
       ..._who(identifier),
       'password': password,
-      'device_name': 'DumaBuy Restaurant Hub (Windows)',
+      'device_name': 'DumaBuy for Windows',
     });
     final data = reply['data'] as Json;
     _token = (data['token'] as Json)['access_token'] as String;
     _applyUser(data['user'] as Json);
     restaurants = branches = null;
+    institutions = null;
     notice = null;
     notifyListeners();
     await _save();
@@ -339,9 +446,11 @@ class Session extends ChangeNotifier {
     notice = why;
     name = contact = '';
     user = const {};
-    _restaurantId = null;
+    _restaurantId = _institutionId = null;
+    _workspace = null;
     _branchIds = {};
     restaurants = branches = null;
+    institutions = null;
     restaurantsError = branchesError = null;
     notifyListeners();
     try {
@@ -360,6 +469,8 @@ class Session extends ChangeNotifier {
         'name': name,
         'contact': contact,
         if (_restaurantId != null) 'restaurant': '$_restaurantId',
+        if (_institutionId != null) 'institution': '$_institutionId',
+        if (_workspace case final w?) 'workspace': w.name,
         if (_branchIds.isNotEmpty)
           'branches': jsonEncode({
             for (final MapEntry(:key, :value) in _branchIds.entries)

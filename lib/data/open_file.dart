@@ -14,6 +14,20 @@ Future<String?> openFilePath(List<String> extensions) {
   return Isolate.run(() => _show(extensions, owner));
 }
 
+/// Saves [bytes] as a temporary file and opens it in the program Windows uses
+/// for it. Only the kinds of document the API accepts are ever opened, since
+/// they come from other people.
+Future<void> openDocumentFile(String name, List<int> bytes) async {
+  final kind = name.split('.').last.toLowerCase();
+  if (!const {'pdf', 'jpg', 'jpeg', 'png', 'webp'}.contains(kind)) {
+    throw FileSystemException('Not a document: $kind');
+  }
+  final folder = await Directory.systemTemp.createTemp('dumabuy-');
+  final file = File('${folder.path}\\document.$kind');
+  await file.writeAsBytes(bytes);
+  await Process.start('explorer.exe', [file.path]);
+}
+
 /// OPENFILENAMEW.
 final class _OpenFileName extends Struct {
   @Uint32()
