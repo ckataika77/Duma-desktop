@@ -210,7 +210,7 @@ class _WeekEditorState extends State<WeekEditor> with ApiForm {
             ),
             const FormIntro(
                 'An end time earlier than the start means the next morning.'),
-            if (error != null) InlineError(error!),
+            if (error != null) failure(),
             FormSubmit(
               label: 'Save hours',
               busy: busy,

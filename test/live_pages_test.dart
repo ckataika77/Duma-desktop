@@ -129,7 +129,7 @@ void main() {
       },
       'PUT restaurants/1/branches/7/opening-hours': <String, dynamic>{},
     });
-    await tap(tester, find.text('Area 10'));
+    await tap(tester, find.text('Area 10').last);
     await tap(tester, find.byKey(const ValueKey('tab-Opening hours')));
     final opens = find.widgetWithText(TextFormField, '08:00');
     await tester.enterText(opens, '8:03');
@@ -153,11 +153,13 @@ void main() {
         'data': [branch],
       },
     });
-    expect(find.text('Area 10'), findsOneWidget);
+    expect(find.text('Area 10'), findsWidgets);
     expect(find.text('Add branch'), findsNothing);
-    await tap(tester, find.byKey(const ValueKey('nav-Team')));
-    expect(find.text('Only owners and managers can see the team.'),
-        findsOneWidget);
+    for (final hidden in ['Team', 'Payouts', 'Analytics', 'Promotions']) {
+      expect(find.byKey(ValueKey('nav-$hidden')), findsNothing);
+    }
+    expect(find.text('Business'), findsNothing);
+    expect(find.byKey(const ValueKey('nav-Orders')), findsOneWidget);
     await tap(tester, find.byKey(const ValueKey('nav-Menu')));
     expect(find.text('Add item'), findsNothing);
     expect(tester.takeException(), isNull);
@@ -173,6 +175,187 @@ void main() {
     final again = Session(api: api, store: session.store);
     await again.restore();
     expect(again.restaurant!.id, 2);
+  });
+
+  test('abilities from the API win over the role', () {
+    final mine = MyRestaurant.fromApi({
+      ...restaurant(1, 'Basil & Bloom'),
+      'my_membership': {
+        'role': 'cashier',
+        'branch_ids': <int>[],
+        'abilities': ['view', 'manage_staff'],
+      },
+    });
+    expect(mine.can(Can.manageStaff), isTrue);
+    expect(mine.can(Can.orders), isFalse);
+  });
+
+  testWidgets('the branch picked in the sidebar is used and remembered',
+      (tester) async {
+    final second = {...branch, 'id': 8, 'name': 'Old Town'};
+    final (api, session) = await open(tester, 'Menu', replies: {
+      'GET restaurants/1/branches': {
+        'data': [branch, second],
+      },
+    });
+    expect(session.branch!['id'], 7);
+    await tap(tester, find.byKey(const ValueKey('tab-Branch stock')));
+    await tap(tester, find.byTooltip('Switch branch'));
+    await tap(tester, find.text('Old Town').last);
+    expect(session.branch!['id'], 8);
+    expect(
+        api.sent.map((s) => s.$1),
+        contains(
+            'GET restaurants/1/branches/8/menu/items?status=published&per_page=100'));
+    final again = Session(api: api, store: session.store);
+    await again.restore();
+    expect(again.branch!['id'], 8);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the overview counts what the API has', (tester) async {
+    final api = FakeApi({
+      'GET restaurants/1/menu/items?per_page=100': {
+        'data': [
+          {'id': 1, 'status': 'published'},
+          {'id': 2, 'status': 'draft'},
+        ],
+      },
+      'GET restaurants/1/invitations': {
+        'data': [
+          {'id': 1, 'status': 'pending'},
+        ],
+      },
+    });
+    final session = Session(api: api, store: MemoryStore({'token': 't'}));
+    await session.restore();
+    await tester.pumpWidget(SwivtDesktopApp(session: session));
+    await tester.pumpAndSettle();
+    expect(find.text('1 on the menu'), findsOneWidget);
+    expect(find.text('1 invitation waiting'), findsOneWidget);
+  });
+
+  testWidgets('menu items are searched, filtered and paged', (tester) async {
+    await open(tester, 'Menu', replies: {
+      'GET restaurants/1/menu/categories': {
+        'data': [
+          {'id': 1, 'name': 'Mains'},
+        ],
+      },
+      'GET restaurants/1/menu/items?per_page=100': {
+        'data': [
+          for (var i = 1; i <= 14; i++)
+            {
+              'id': i,
+              'name': 'Dish $i',
+              'category_id': 1,
+              'status': i == 14 ? 'draft' : 'published',
+              'version': 1,
+              'image': null,
+              'variants': <Object>[],
+            },
+        ],
+      },
+    });
+    expect(find.text('Dish 12'), findsOneWidget);
+    expect(find.text('Dish 13'), findsNothing);
+    await tap(tester, find.byTooltip('Next page'));
+    expect(find.text('Dish 13'), findsOneWidget);
+    await tap(tester, find.byKey(const ValueKey('tab-Draft')));
+    expect(find.text('Dish 14'), findsOneWidget);
+    expect(find.text('Dish 13'), findsNothing);
+    await tester.enterText(field('Search'), 'dish 2');
+    await tester.pumpAndSettle();
+    expect(find.text('No items match. Try another word or filter.'),
+        findsOneWidget);
+    await tap(tester, find.byKey(const ValueKey('tab-All')));
+    expect(find.text('Dish 2'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a category someone else changed opens again on their version',
+      (tester) async {
+    Map<String, Object?> category(String name, int version) => {
+          'id': 3,
+          'name': name,
+          'description': null,
+          'is_visible': true,
+          'version': version,
+          'windows': <Object>[],
+        };
+    final (api, _) = await open(tester, 'Menu', replies: {
+      'GET restaurants/1/menu/categories': {
+        'data': [category('Mains', 1)],
+      },
+      'GET restaurants/1/menu/categories/3': {'data': category('Grills', 2)},
+      'PATCH restaurants/1/menu/categories/3': const ApiException(
+          409, 'This was changed by someone else.',
+          code: 'stale_resource'),
+    });
+    await tap(tester, find.byKey(const ValueKey('tab-Categories')));
+    await tap(tester, find.text('Mains'));
+    await tester.enterText(field('Name'), 'Main dishes');
+    await tap(tester, find.widgetWithText(FormSubmit, 'Save'));
+    await tap(tester, find.text('Load the latest version'));
+    expect(find.widgetWithText(TextFormField, 'Grills'), findsOneWidget);
+    api.replies['PATCH restaurants/1/menu/categories/3'] = <String, dynamic>{};
+    await tap(tester, find.widgetWithText(FormSubmit, 'Save'));
+    final (_, body, _) = api.sent.lastWhere((s) => s.$1.startsWith('PATCH'));
+    expect(body!['name'], 'Grills');
+    expect(body['version'], 2);
+  });
+
+  testWidgets('an item someone else changed is never saved over',
+      (tester) async {
+    Map<String, Object?> item(String name, int version) => {
+          'id': 5,
+          'name': name,
+          'category_id': 1,
+          'description': null,
+          'allergen_info': null,
+          'status': 'published',
+          'version': version,
+          'image': null,
+          'variants': [
+            {
+              'id': 9,
+              'name': 'Regular',
+              'description': null,
+              'price_minor': 450000,
+              'is_default': true,
+            },
+          ],
+        };
+    const path = 'restaurants/1/menu/items/5';
+    final (api, _) = await open(tester, 'Menu', replies: {
+      'GET restaurants/1/menu/categories': {
+        'data': [
+          {'id': 1, 'name': 'Mains'},
+        ],
+      },
+      'GET restaurants/1/menu/items?per_page=100': {
+        'data': [item('Chambo', 1)],
+      },
+      'GET $path': {'data': item('Chambo', 1)},
+      'GET $path/modifier-groups': {
+        'data': {'modifier_groups': <Object>[]},
+      },
+      'PATCH $path': const ApiException(
+          409, 'This was changed by someone else.',
+          code: 'stale_resource'),
+    });
+    await tap(tester, find.text('Chambo'));
+    await tester.enterText(field('Name'), 'My chambo');
+    await tap(tester, find.widgetWithText(FormSubmit, 'Save details'));
+    api.replies['GET $path'] = {'data': item('Grilled chambo', 2)};
+    await tap(tester, find.text('Load the latest version'));
+    expect(
+        find.widgetWithText(TextFormField, 'Grilled chambo'), findsOneWidget);
+    expect(find.widgetWithText(TextFormField, 'My chambo'), findsNothing);
+    api.replies['PATCH $path'] = {'data': item('Grilled chambo', 3)};
+    await tap(tester, find.widgetWithText(FormSubmit, 'Save details'));
+    final (_, body, _) = api.sent.lastWhere((s) => s.$1.startsWith('PATCH'));
+    expect(body!['version'], 2);
   });
 
   testWidgets('a session ended in the middle of a page signs out',

@@ -29,7 +29,7 @@ class _BranchesPageState extends State<BranchesPage> {
     final canManage = widget.restaurant.can(Can.manageBranches);
     final canAdd = canManage && widget.restaurant.allBranches;
     return ApiView(
-      load: () => session.list(_path),
+      load: session.fetchBranches,
       builder: (context, branches, reload) {
         Future<void> edit([Json? branch]) async {
           if (await showSwivtDialog<bool>(context,
@@ -59,6 +59,10 @@ class _BranchesPageState extends State<BranchesPage> {
                       title: b['name'] as String,
                       subtitle: _where(b),
                       trailing: [
+                        if (branches.length > 1 &&
+                            b['id'] == session.branch?['id'])
+                          Text('Working here',
+                              style: sans(12, color: SwivtColors.text3)),
                         StatusLabel(b['is_active'] == true ? 'Active' : 'Off',
                             good: b['is_active'] == true),
                       ],
@@ -85,6 +89,10 @@ class _BranchesPageState extends State<BranchesPage> {
               kicker: _where(open),
               title: open['name'] as String,
               actions: [
+                if (open['id'] != session.branch?['id'])
+                  OutlineAction(
+                      label: 'Work at this branch',
+                      onTap: () => session.chooseBranch(open['id'] as int)),
                 if (canManage)
                   OutlineAction(
                       label: 'Edit details', onTap: () => edit(open)),

@@ -1,12 +1,28 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/widgets.dart';
 
 import 'api.dart';
 import 'session_store.dart';
 
-/// What a member may do, as in the API's RestaurantRole.
-enum Can { editProfile, manageBranches, manageStaff, manageMenu, pause, stock }
+/// What a member may do, with the API's names for it in RestaurantRole. This
+/// only decides what the app offers; the API checks every request itself.
+enum Can {
+  editProfile({'update_profile'}),
+  manageBranches({'manage_branches'}),
+  manageStaff({'manage_staff'}),
+  manageMenu({'manage_menu'}),
+  pause({'pause_order_intake'}),
+  stock({'manage_menu_availability'}),
+  orders({'manage_orders', 'prepare_orders', 'dispatch_orders'}),
+  finance({'view_finance'});
+
+  const Can(this.names);
+
+  /// Any one of these is enough.
+  final Set<String> names;
+}
 
 /// A restaurant the signed-in user belongs to.
 class MyRestaurant {
@@ -15,6 +31,9 @@ class MyRestaurant {
         name = j['name'] as String,
         status = j['status'] as String,
         role = (j['my_membership'] as Map?)?['role'] as String? ?? '',
+        _abilities = ((j['my_membership'] as Map?)?['abilities'] as List?)
+            ?.cast<String>()
+            .toSet(),
         allBranches =
             ((j['my_membership'] as Map?)?['branch_ids'] as List? ?? const [])
                 .isEmpty;
@@ -24,14 +43,22 @@ class MyRestaurant {
   final String status;
   final String role;
 
+  /// From the API when it sends them, which it doesn't yet. Until then they
+  /// follow from the role.
+  final Set<String>? _abilities;
+
   /// Whether the user covers every branch, rather than some of them.
   final bool allBranches;
 
-  bool can(Can ability) => switch (role) {
+  bool can(Can ability) =>
+      _abilities?.any(ability.names.contains) ??
+      switch (role) {
         'owner' => true,
-        'manager' => ability != Can.editProfile,
-        'cashier' => ability == Can.pause || ability == Can.stock,
-        'kitchen' => ability == Can.stock,
+        'manager' => ability != Can.editProfile && ability != Can.finance,
+        'cashier' =>
+          const {Can.orders, Can.pause, Can.stock}.contains(ability),
+        'kitchen' => ability == Can.orders || ability == Can.stock,
+        'dispatcher' => ability == Can.orders,
         _ => false,
       };
 
@@ -87,9 +114,70 @@ class Session extends ChangeNotifier {
 
   Future<void> choose(int restaurantId) async {
     _restaurantId = restaurantId;
+    branches = null;
+    notifyListeners();
+    await _save();
+    await loadBranches();
+  }
+
+  /// The branches of [restaurant] this user may work at, or null until they
+  /// have been read.
+  List<Json>? branches;
+
+  /// Why [branches] could not be read, if the last try failed.
+  String? branchesError;
+
+  /// The branch chosen last in each restaurant.
+  Map<int, int> _branchIds = {};
+
+  /// The branch being worked at: the one chosen last, or else the first that
+  /// is open to customers.
+  Json? get branch {
+    final all = branches ?? const [];
+    return all
+            .where((b) => b['id'] == _branchIds[restaurant?.id])
+            .firstOrNull ??
+        all.where((b) => b['is_active'] == true).firstOrNull ??
+        all.firstOrNull;
+  }
+
+  Future<void> chooseBranch(int id) async {
+    final restaurantId = restaurant?.id;
+    if (restaurantId == null) return;
+    _branchIds = {..._branchIds, restaurantId: id};
     notifyListeners();
     await _save();
   }
+
+  /// Reads [branches] again and gives them. Throws what [Api.send] throws.
+  Future<List<Json>> fetchBranches() async {
+    final id = restaurant?.id;
+    final read = id == null
+        ? const <Json>[]
+        : await list('restaurants/$id/branches');
+    // Signed out, or at another restaurant, meanwhile.
+    if (restaurant?.id == id) {
+      branches = read;
+      branchesError = null;
+      notifyListeners();
+    }
+    return read;
+  }
+
+  /// [fetchBranches], keeping a failure in [branchesError].
+  Future<void> loadBranches() async {
+    final id = restaurant?.id;
+    try {
+      await fetchBranches();
+    } catch (e) {
+      if (!signedIn || restaurant?.id != id) return;
+      branchesError = apiErrorText(e);
+      notifyListeners();
+    }
+  }
+
+  /// Why the API ended the last session, for the sign-in screen.
+  String? notice;
 
   /// Why [restaurants] could not be read, if the last try failed.
   String? restaurantsError;
@@ -103,6 +191,11 @@ class Session extends ChangeNotifier {
       name = saved['name'] ?? '';
       contact = saved['contact'] ?? '';
       _restaurantId = int.tryParse(saved['restaurant'] ?? '');
+      _branchIds = {
+        for (final MapEntry(:key, :value)
+            in (jsonDecode(saved['branches'] ?? '{}') as Map).entries)
+          int.parse(key as String): value as int,
+      };
     } catch (e) {
       debugPrint('Session read failed: $e');
     }
@@ -132,9 +225,10 @@ class Session extends ChangeNotifier {
       ];
       notifyListeners();
       await _save();
+      await loadBranches();
     } catch (e) {
       if (_token != token) return;
-      if (e is ApiException && e.status == 401) return _forget();
+      if (e is ApiException && e.endsSession) return _forget(_ended(e));
       restaurantsError = apiErrorText(e);
       notifyListeners();
     }
@@ -172,10 +266,13 @@ class Session extends ChangeNotifier {
     try {
       return await request(token);
     } on ApiException catch (e) {
-      if (e.status == 401 && _token == token) await _forget();
+      if (e.endsSession && _token == token) await _forget(_ended(e));
       rethrow;
     }
   }
+
+  static String _ended(ApiException e) =>
+      e.status == 401 ? 'Your session has ended. Sign in again.' : e.message;
 
   /// For images only members may see.
   Map<String, String> get imageHeaders => {'Authorization': 'Bearer $_token'};
@@ -197,7 +294,8 @@ class Session extends ChangeNotifier {
     final data = reply['data'] as Json;
     _token = (data['token'] as Json)['access_token'] as String;
     _applyUser(data['user'] as Json);
-    restaurants = null;
+    restaurants = branches = null;
+    notice = null;
     notifyListeners();
     await _save();
     unawaited(refresh());
@@ -236,13 +334,15 @@ class Session extends ChangeNotifier {
     contact = user['email'] as String? ?? user['phone'] as String? ?? '';
   }
 
-  Future<void> _forget() async {
+  Future<void> _forget([String? why]) async {
     _token = null;
+    notice = why;
     name = contact = '';
     user = const {};
     _restaurantId = null;
-    restaurants = null;
-    restaurantsError = null;
+    _branchIds = {};
+    restaurants = branches = null;
+    restaurantsError = branchesError = null;
     notifyListeners();
     try {
       await store.clear();
@@ -260,6 +360,11 @@ class Session extends ChangeNotifier {
         'name': name,
         'contact': contact,
         if (_restaurantId != null) 'restaurant': '$_restaurantId',
+        if (_branchIds.isNotEmpty)
+          'branches': jsonEncode({
+            for (final MapEntry(:key, :value) in _branchIds.entries)
+              '$key': value,
+          }),
       });
     } catch (e) {
       // Still signed in, only not after a restart.

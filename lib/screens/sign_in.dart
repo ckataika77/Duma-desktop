@@ -114,6 +114,8 @@ class _SignInScreenState extends State<SignInScreen> {
           'Change password'
         ),
     };
+    final session = SessionScope.of(context);
+    final localHost = session.api.localHost;
     return Scaffold(
       body: Center(
         child: SingleChildScrollView(
@@ -123,7 +125,7 @@ class _SignInScreenState extends State<SignInScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Center(child: BrandMark()),
+                const Center(child: BrandMark(height: 52)),
                 const SizedBox(height: 28),
                 Panel(
                   padding: const EdgeInsets.all(28),
@@ -141,6 +143,10 @@ class _SignInScreenState extends State<SignInScreen> {
                         ],
                       ),
                       if (_notice != null) InlineSuccess(_notice!),
+                      if (session.notice != null &&
+                          _notice == null &&
+                          _error == null)
+                        InlineNotice(session.notice!),
                       if (_error != null) InlineError(_error!),
                       if (_step != _Step.reset)
                         SwivtInput(
@@ -189,6 +195,12 @@ class _SignInScreenState extends State<SignInScreen> {
                     ],
                   ),
                 ),
+                if (localHost != null) ...[
+                  const SizedBox(height: 16),
+                  Text('Test server: $localHost',
+                      textAlign: TextAlign.center,
+                      style: sans(12, color: SwivtColors.text3)),
+                ],
               ],
             ),
           ),

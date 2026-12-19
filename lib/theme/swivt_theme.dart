@@ -40,6 +40,9 @@ class SwivtColors {
   static const waitingText = Color(0xFFA77937);
   static const waitingBg = Color(0xFFFFF4E2);
 
+  /// Sentences on [waitingBg], which need more contrast than a label.
+  static const noticeText = Color(0xFF7A5418);
+
   // Chart bars.
   static const bar = Color(0xFFD9D5CE);
   static const barHover = Color(0xFFC4BFB6);

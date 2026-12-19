@@ -8,29 +8,21 @@ import '../../widgets/forms.dart';
 import '../../widgets/live.dart';
 
 /// What one branch offers: which items, what is sold out, and its own prices.
-class BranchMenu extends StatefulWidget {
+/// It is the branch chosen in the sidebar, which can be changed here too.
+class BranchMenu extends StatelessWidget {
   const BranchMenu(this.restaurant, {super.key});
   final MyRestaurant restaurant;
 
   @override
-  State<BranchMenu> createState() => _BranchMenuState();
-}
-
-class _BranchMenuState extends State<BranchMenu> {
-  int? _branch;
-
-  @override
   Widget build(BuildContext context) {
     final session = SessionScope.of(context);
-    final path = 'restaurants/${widget.restaurant.id}/branches';
+    final path = 'restaurants/${restaurant.id}/branches';
     return ApiView(
       key: const ValueKey('branch-menu'),
-      load: () => session.list(path),
+      load: session.fetchBranches,
       builder: (context, branches, _) {
-        if (branches.isEmpty) {
-          return const FormIntro('Add a branch first.');
-        }
-        final id = _branch ?? branches.first['id'] as int;
+        final id = session.branch?['id'] as int?;
+        if (id == null) return const FormIntro('Add a branch first.');
         final names = {
           for (final b in branches) b['id'] as int: b['name'] as String,
         };
@@ -42,10 +34,13 @@ class _BranchMenuState extends State<BranchMenu> {
               child: SizedBox(
                 width: 320,
                 child: SwivtSelect(
+                  // The field keeps its first value, so a choice made in the
+                  // sidebar needs a new one.
+                  key: ValueKey(id),
                   label: 'Branch',
-                  value: names[id]!,
+                  value: names[id] ?? '',
                   options: names.values.toList(),
-                  onChanged: (v) => setState(() => _branch =
+                  onChanged: (v) => session.chooseBranch(
                       names.entries.firstWhere((e) => e.value == v).key),
                 ),
               ),
@@ -54,7 +49,7 @@ class _BranchMenuState extends State<BranchMenu> {
             _Stock(
                 key: ValueKey(id),
                 path: '$path/$id/menu',
-                restaurant: widget.restaurant),
+                restaurant: restaurant),
           ],
         );
       },

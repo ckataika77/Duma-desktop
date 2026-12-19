@@ -52,7 +52,7 @@ void main() {
     expect(token, isNull);
     expect(find.text('Today at Basil & Bloom'), findsOneWidget);
     expect(find.text('Thandi Moyo'), findsOneWidget);
-    expect(find.text('Owner'), findsOneWidget);
+    expect(find.text('Restaurant · Owner'), findsOneWidget);
     expect(store.values['token'], 'token-1');
     expect(store.values.values, isNot(contains('secret123')));
 
@@ -127,7 +127,46 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Add a restaurant'), findsNothing);
     expect(find.text('Sign in to Restaurant Hub'), findsOneWidget);
+    expect(find.text('Your session has ended. Sign in again.'), findsOneWidget);
     expect(store.values, isEmpty);
+  });
+
+  testWidgets('a suspended account is signed out and told why',
+      (tester) async {
+    final api = FakeApi({
+      'GET me': const ApiException(403, 'This account has been suspended.',
+          code: 'account_suspended'),
+    });
+    final store = MemoryStore({'token': 'token-1'});
+    await pump(tester, Session(api: api, store: store));
+    expect(find.text('This account has been suspended.'), findsOneWidget);
+    expect(store.values, isEmpty);
+  });
+
+  test('only a read is tried again when the API is busy', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    final calls = <String>[];
+    server.listen((request) {
+      calls.add(request.method);
+      final response = request.response;
+      if (calls.where((m) => m == request.method).length == 1) {
+        response.statusCode = 429;
+        response.headers.set('Retry-After', '0');
+        response.write('{"message":"Too many requests."}');
+      } else {
+        response.write('{"data":[]}');
+      }
+      response.close();
+    });
+    // Widget tests answer every request with 400 unless real ones are allowed.
+    await HttpOverrides.runZoned(() async {
+      final api = Api(baseUrl: 'http://127.0.0.1:${server.port}');
+      expect(await api.send('GET', 'x'), {'data': <Object>[]});
+      await expectLater(api.send('POST', 'x'),
+          throwsA(isA<ApiException>().having((e) => e.status, 'status', 429)));
+    }, createHttpClient: (c) => _RealHttp().createHttpClient(c));
+    expect(calls, ['GET', 'GET', 'POST']);
   });
 
   testWidgets('offline, the saved session opens and can retry',
@@ -164,3 +203,5 @@ void main() {
     expect(await store.read(), isEmpty);
   }, skip: !Platform.isWindows);
 }
+
+class _RealHttp extends HttpOverrides {}

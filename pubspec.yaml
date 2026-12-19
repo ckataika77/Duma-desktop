@@ -1,5 +1,5 @@
 name: duma_desktop
-description: "A new Flutter project."
+description: "DumaBuy Restaurant Hub for Windows."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -35,7 +35,6 @@ dependencies:
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
   lucide_icons_flutter: ^4.0.5
-  fl_chart: ^1.3.2
   ffi: ^2.2.0
 
 dev_dependencies:
@@ -59,6 +58,9 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+
+  assets:
+    - assets/brand/dumabuy.png
 
   # Instrument Sans (UI) and Geist Mono (refs, times, figures) variable fonts,
   # matching the Duma-web redesign. Licences: assets/fonts/OFL-*.txt

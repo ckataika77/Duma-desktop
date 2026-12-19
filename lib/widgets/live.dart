@@ -6,6 +6,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../data/api.dart';
 import '../data/open_file.dart';
+import '../data/session.dart';
 import '../theme/swivt_theme.dart';
 import 'common.dart';
 import 'forms.dart';
@@ -78,11 +79,45 @@ class _ApiViewState<T> extends State<ApiView<T>> {
   }
 }
 
+/// What a form's dialog closes with to be opened again on the latest version.
+const _reopen = 'reopen';
+
+/// Edits [record] in a dialog, or makes a new one when it is null. If someone
+/// else changed it first, the dialog can open again on what is at [path] now.
+Future<void> editRecord(BuildContext context,
+    {required String title,
+    required Widget Function(Json? record) form,
+    Json? record,
+    String? path}) async {
+  final session = SessionScope.read(context);
+  var latest = record;
+  while (true) {
+    if (!context.mounted) return;
+    final result = await showSwivtDialog<Object>(context,
+        title: title, builder: (_) => form(latest));
+    if (result != _reopen || path == null || !context.mounted) return;
+    if (!await act(context, () async => latest = await session.one(path))) {
+      return;
+    }
+  }
+}
+
 /// A form that sends to the API: [busy] while it runs, [error] if it fails.
 mixin ApiForm<W extends StatefulWidget> on State<W> {
   final formKey = GlobalKey<FormState>();
   bool busy = false;
   String? error;
+  bool _stale = false;
+
+  /// Says why the last try failed. After someone else's change it offers the
+  /// latest version: through [onLatest], or by opening the dialog again.
+  Widget failure([VoidCallback? onLatest]) => _stale
+      ? InlineNotice(
+          'Someone else changed this while you were editing. Your changes '
+          'weren’t saved, and theirs are safe.',
+          action: 'Load the latest version',
+          onAction: onLatest ?? () => Navigator.of(context).pop(_reopen))
+      : InlineError(error!);
 
   /// Checks the form and runs [request]. Afterwards closes the dialog with
   /// true, or runs [then] instead when it is given.
@@ -98,7 +133,12 @@ mixin ApiForm<W extends StatefulWidget> on State<W> {
       if (!mounted) return;
       then == null ? Navigator.of(context).pop(true) : then();
     } catch (e) {
-      if (mounted) setState(() => error = apiErrorText(e));
+      if (mounted) {
+        setState(() {
+          error = apiErrorText(e);
+          _stale = e is ApiException && e.stale;
+        });
+      }
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -213,6 +253,71 @@ class Tabs extends StatelessWidget {
           ),
         ),
       );
+}
+
+/// A part of the hub the API has nothing for yet, said plainly.
+class ComingSoon extends StatelessWidget {
+  const ComingSoon(
+      {super.key, required this.icon, required this.title, required this.text});
+  final IconData icon;
+  final String title;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Panel(
+        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 64),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 440),
+            child: Column(
+              children: [
+                Icon(icon, size: 24, color: SwivtColors.text3),
+                const SizedBox(height: 14),
+                Text(title,
+                    textAlign: TextAlign.center,
+                    style: sans(16, weight: FontWeight.w500)),
+                const SizedBox(height: 8),
+                Text(text,
+                    textAlign: TextAlign.center,
+                    style: sans(13, color: SwivtColors.text3, height: 1.6)),
+              ],
+            ),
+          ),
+        ),
+      );
+}
+
+/// Moves through the pages of a list. Nothing when there is only one.
+class Pager extends StatelessWidget {
+  const Pager(
+      {super.key,
+      required this.page,
+      required this.pages,
+      required this.onPage});
+
+  /// From 0.
+  final int page;
+  final int pages;
+  final ValueChanged<int> onPage;
+
+  @override
+  Widget build(BuildContext context) => pages < 2
+      ? const SizedBox()
+      : Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              Text('Page ${page + 1} of $pages',
+                  style: sans(13, color: SwivtColors.text3, tabular: true)),
+              const SizedBox(width: 8),
+              IconAction(LucideIcons.chevronLeft, 'Previous page',
+                  page == 0 ? null : () => onPage(page - 1)),
+              IconAction(LucideIcons.chevronRight, 'Next page',
+                  page == pages - 1 ? null : () => onPage(page + 1)),
+            ],
+          ),
+        );
 }
 
 /// A card of rows with lines between them, or [empty] when there are none.

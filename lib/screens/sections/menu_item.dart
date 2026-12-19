@@ -24,6 +24,15 @@ StatusLabel itemStatus(Json item) => StatusLabel(
 class _Version {
   int _newest = 0;
 
+  /// Goes up when the page brings a change made by someone else. The forms are
+  /// keyed on it, so they start again from that instead of saving over it.
+  int others = 0;
+
+  void loaded(Json item) {
+    if (_newest != 0 && (item['version'] as int) > _newest) others++;
+    seen(item);
+  }
+
   void seen(Json item) => _newest = max(_newest, item['version'] as int);
 
   Future<void> change(Session session, String method, String path,
@@ -336,7 +345,7 @@ class _MenuItemEditorState extends State<MenuItemEditor> {
 
   Widget _build(BuildContext context, Session session, Json item,
       List<Json> groups, Json chosen, Future<void> Function() reload) {
-    _version.seen(item);
+    _version.loaded(item);
     final status = item['status'];
     Future<void> run(Future<void> Function() request, String done) async {
       await act(context, request, done: done);
@@ -399,10 +408,11 @@ class _MenuItemEditorState extends State<MenuItemEditor> {
                   onTap: () async {
                     final file = await pickFile(imageExtensions);
                     if (file == null || !context.mounted) return;
-                    await run(
-                        () => session.upload('$path/image', 'image', file,
-                            {'version': '${_version._newest}'}),
-                        'Photo saved');
+                    await run(() async {
+                      final reply = await session.upload('$path/image',
+                          'image', file, {'version': '${_version._newest}'});
+                      _version.seen(reply['data'] as Json);
+                    }, 'Photo saved');
                   },
                 ),
                 if (item['image'] != null)
@@ -425,7 +435,13 @@ class _MenuItemEditorState extends State<MenuItemEditor> {
                 child: Panel(
                   padding: const EdgeInsets.all(24),
                   child: _DetailsForm(
-                      path, item, widget.categories, _version, saved),
+                      key: ValueKey(_version.others),
+                      path,
+                      item,
+                      widget.categories,
+                      _version,
+                      saved,
+                      reload),
                 ),
               ),
               const SizedBox(width: 20),
@@ -438,18 +454,26 @@ class _MenuItemEditorState extends State<MenuItemEditor> {
                       child: _SizesForm(
                           // New sizes get their ids from the API.
                           key: ValueKey([
+                            _version.others,
                             for (final v in item['variants'] as List) v['id'],
                           ].join(',')),
                           path,
                           item,
                           _version,
-                          saved),
+                          saved,
+                          reload),
                     ),
                     const SizedBox(height: 20),
                     Panel(
                       padding: const EdgeInsets.all(24),
                       child: _ItemExtrasForm(
-                          path, groups, chosen, _version, saved),
+                          key: ValueKey(_version.others),
+                          path,
+                          groups,
+                          chosen,
+                          _version,
+                          saved,
+                          reload),
                     ),
                   ],
                 ),
@@ -469,13 +493,15 @@ class _MenuItemEditorState extends State<MenuItemEditor> {
 }
 
 class _DetailsForm extends StatefulWidget {
-  const _DetailsForm(
-      this.path, this.item, this.categories, this.version, this.onSaved);
+  const _DetailsForm(this.path, this.item, this.categories, this.version,
+      this.onSaved, this.onLatest,
+      {super.key});
   final String path;
   final Json item;
   final List<Json> categories;
   final _Version version;
   final VoidCallback onSaved;
+  final VoidCallback onLatest;
 
   @override
   State<_DetailsForm> createState() => _DetailsFormState();
@@ -543,7 +569,7 @@ class _DetailsFormState extends State<_DetailsForm> with ApiForm {
             hint: 'Contains nuts and milk',
             optional: true,
             validator: maxLength(500)),
-        if (error != null) InlineError(error!),
+        if (error != null) failure(widget.onLatest),
         FormSubmit(label: 'Save details', busy: busy, onPressed: _save),
       ],
     );
@@ -551,12 +577,14 @@ class _DetailsFormState extends State<_DetailsForm> with ApiForm {
 }
 
 class _SizesForm extends StatefulWidget {
-  const _SizesForm(this.path, this.item, this.version, this.onSaved,
+  const _SizesForm(
+      this.path, this.item, this.version, this.onSaved, this.onLatest,
       {super.key});
   final String path;
   final Json item;
   final _Version version;
   final VoidCallback onSaved;
+  final VoidCallback onLatest;
 
   @override
   State<_SizesForm> createState() => _SizesFormState();
@@ -585,7 +613,7 @@ class _SizesFormState extends State<_SizesForm> with ApiForm {
               rows: _rows,
               hasDefault: true,
               onChanged: () => setState(() {})),
-          if (error != null) InlineError(error!),
+          if (error != null) failure(widget.onLatest),
           FormSubmit(
             label: 'Save prices',
             busy: busy,
@@ -601,13 +629,15 @@ class _SizesFormState extends State<_SizesForm> with ApiForm {
 }
 
 class _ItemExtrasForm extends StatefulWidget {
-  const _ItemExtrasForm(
-      this.path, this.groups, this.chosen, this.version, this.onSaved);
+  const _ItemExtrasForm(this.path, this.groups, this.chosen, this.version,
+      this.onSaved, this.onLatest,
+      {super.key});
   final String path;
   final List<Json> groups;
   final Json chosen;
   final _Version version;
   final VoidCallback onSaved;
+  final VoidCallback onLatest;
 
   @override
   State<_ItemExtrasForm> createState() => _ItemExtrasFormState();
@@ -634,7 +664,7 @@ class _ItemExtrasFormState extends State<_ItemExtrasForm> with ApiForm {
               selected: _chosen,
               onChanged: (v) => setState(() => _chosen = v),
             ),
-            if (error != null) InlineError(error!),
+            if (error != null) failure(widget.onLatest),
             FormSubmit(
               label: 'Save extras',
               busy: busy,

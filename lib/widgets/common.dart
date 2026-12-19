@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -81,88 +79,18 @@ class _TapState extends State<Tap> {
   }
 }
 
-/// SWIVT logo: a small orange parallelogram plus the wordmark.
+/// The DumaBuy logo.
 class BrandMark extends StatelessWidget {
-  const BrandMark({super.key});
+  const BrandMark({super.key, this.height = 34});
+  final double height;
 
   @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        ClipPath(
-          clipper: _ParallelogramClipper(),
-          child: Container(width: 24, height: 20, color: SwivtColors.accent),
-        ),
-        const SizedBox(width: 8),
-        Text('SWIVT', style: sans(17, weight: FontWeight.w600)),
-      ],
-    );
-  }
-}
-
-/// clip-path: polygon(22% 0, 100% 0, 78% 100%, 0 100%)
-class _ParallelogramClipper extends CustomClipper<Path> {
-  @override
-  Path getClip(Size size) => Path()
-    ..moveTo(size.width * 0.22, 0)
-    ..lineTo(size.width, 0)
-    ..lineTo(size.width * 0.78, size.height)
-    ..lineTo(0, size.height)
-    ..close();
-
-  @override
-  bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
-}
-
-/// Order refs, times and codes as a small mono ticket stub: dashed outline,
-/// 4px corners. The redesign's signature detail.
-class Ticket extends StatelessWidget {
-  const Ticket(this.text, {super.key});
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return CustomPaint(
-      painter: _DashedRRectPainter(
-          color: SwivtColors.lineStrong, radius: SwivtRadius.ticket),
-      child: Container(
-        height: 22,
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        decoration: BoxDecoration(
-          color: SwivtColors.card,
-          borderRadius: BorderRadius.circular(SwivtRadius.ticket),
-        ),
-        child: Center(widthFactor: 1, child: Text(text, style: mono(12))),
-      ),
-    );
-  }
-}
-
-class _DashedRRectPainter extends CustomPainter {
-  _DashedRRectPainter({required this.color, required this.radius});
-  final Color color;
-  final double radius;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1;
-    final path = Path()
-      ..addRRect(RRect.fromRectAndRadius(
-          (Offset.zero & size).deflate(0.5), Radius.circular(radius)));
-    for (final metric in path.computeMetrics()) {
-      for (double d = 0; d < metric.length; d += 6) {
-        canvas.drawPath(metric.extractPath(d, d + 3), paint);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _DashedRRectPainter old) =>
-      old.color != color || old.radius != radius;
+  Widget build(BuildContext context) => Image.asset(
+        'assets/brand/dumabuy.png',
+        height: height,
+        filterQuality: FilterQuality.medium,
+        semanticLabel: 'DumaBuy',
+      );
 }
 
 /// Small muted line above a heading (`.section-kicker`): sentence case.
@@ -318,34 +246,6 @@ class StatusLabel extends StatelessWidget {
       );
 }
 
-/// Thin ink progress bar on a raised track (`progress` element).
-class InkProgress extends StatelessWidget {
-  const InkProgress({super.key, required this.value});
-
-  /// 0..1
-  final double value;
-
-  @override
-  Widget build(BuildContext context) => ClipRRect(
-        borderRadius: BorderRadius.circular(4),
-        child: SizedBox(
-          height: 7,
-          child: Stack(children: [
-            Container(color: SwivtColors.raised),
-            FractionallySizedBox(
-              widthFactor: value.clamp(0, 1),
-              child: Container(
-                decoration: BoxDecoration(
-                  color: SwivtColors.action,
-                  borderRadius: BorderRadius.circular(4),
-                ),
-              ),
-            ),
-          ]),
-        ),
-      );
-}
-
 /// Toolbar at the top of an operations page: optional kicker + heading on
 /// the left, actions on the right (`.ops-toolbar`).
 class OpsToolbar extends StatelessWidget {
@@ -410,7 +310,7 @@ class Panel extends StatelessWidget {
       );
 }
 
-/// Opens the SWIVT dialog: white, 16px corners, 24px padding, title and a
+/// Opens a dialog: white, 16px corners, 24px padding, title and a
 /// close button in the top right. Escape and the backdrop close it.
 Future<T?> showSwivtDialog<T>(
   BuildContext context, {
@@ -516,74 +416,6 @@ void showToast(ScaffoldMessengerState messenger, String text) {
         borderRadius: BorderRadius.circular(SwivtRadius.control)),
     content: Text(text, style: sans(13, color: Colors.white)),
   ));
-}
-
-/// Writes rows as CSV into the user's Downloads folder and reports the path.
-Future<void> exportCsv(
-    BuildContext context, String title, List<List<String>> rows) async {
-  final csv = rows
-      .map((row) =>
-          row.map((cell) => '"${cell.replaceAll('"', '""')}"').join(','))
-      .join('\n');
-  final home = Platform.environment['USERPROFILE'] ??
-      Platform.environment['HOME'] ??
-      Directory.current.path;
-  final dir = Directory('$home${Platform.pathSeparator}Downloads');
-  final name = '${title.toLowerCase().replaceAll(' ', '-')}-demo.csv';
-  final messenger = ScaffoldMessenger.of(context);
-  try {
-    if (!dir.existsSync()) dir.createSync(recursive: true);
-    final file = File('${dir.path}${Platform.pathSeparator}$name');
-    await file.writeAsString(csv);
-    showToast(messenger, 'Saved ${file.path}');
-  } on FileSystemException catch (e) {
-    showToast(messenger, 'Could not save $name: ${e.message}');
-  }
-}
-
-/// "Export CSV" outline button.
-class ExportButton extends StatelessWidget {
-  const ExportButton({super.key, required this.title, required this.rows});
-  final String title;
-  final List<List<String>> rows;
-
-  @override
-  Widget build(BuildContext context) => OutlineAction(
-        label: 'Export CSV',
-        icon: LucideIcons.arrowDownToLine,
-        onTap: () => exportCsv(context, title, rows),
-      );
-}
-
-/// Draws a horizontal dashed line (for `border-top: 1px dashed`).
-class DashedLine extends StatelessWidget {
-  const DashedLine({super.key, required this.color});
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) => CustomPaint(
-        size: const Size(double.infinity, 1),
-        painter: _DashPainter(color),
-      );
-}
-
-class _DashPainter extends CustomPainter {
-  _DashPainter(this.color);
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..strokeWidth = 1;
-    for (double x = 0; x < size.width; x += 6) {
-      canvas.drawLine(Offset(x, 0.5), Offset(x + 3, 0.5), paint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _DashPainter oldDelegate) =>
-      oldDelegate.color != color;
 }
 
 String money(int amount) => 'MWK ${groupThousands(amount)}';

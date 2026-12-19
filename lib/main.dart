@@ -45,7 +45,7 @@ class _SwivtDesktopAppState extends State<SwivtDesktopApp> {
     return SessionScope(
       session: widget.session,
       child: MaterialApp(
-        title: 'SWIVT Restaurant Hub',
+        title: 'DumaBuy Restaurant Hub',
         debugShowCheckedModeBanner: false,
         theme: buildSwivtTheme(),
         navigatorKey: _navigator,

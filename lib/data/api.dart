@@ -6,36 +6,53 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show debugPrint;
 
-/// Where the Duma API lives: the hosted one, unless set with
-/// `--dart-define=API_URL=…`, such as `http://localhost:8000`.
+/// Where the Duma API lives: the server on this computer, for now. A build for
+/// real users must name the hosted one with `--dart-define=API_URL=https://…`.
 const apiUrl = String.fromEnvironment(
   'API_URL',
-  defaultValue: 'https://duma-api-production-hxg1l5.laravel.cloud',
+  defaultValue: 'http://localhost:8000',
 );
 
 typedef Json = Map<String, dynamic>;
 
 class ApiException implements Exception {
-  const ApiException(this.status, this.message);
+  const ApiException(this.status, this.message,
+      {this.code = '', this.retryAfter});
 
   /// Reads the API's `{message, code, errors?}` reply. A validation failure
   /// gives its first field error, which is the part someone can act on.
-  factory ApiException.fromBody(int status, String body) {
+  factory ApiException.fromBody(int status, String body,
+      {Duration? retryAfter}) {
+    var message = 'Something went wrong. Please try again';
+    var code = '';
     try {
       final j = jsonDecode(body) as Json;
+      code = j['code'] as String? ?? '';
       final errors = j['errors'];
-      if (errors is Map && errors.isNotEmpty) {
-        return ApiException(
-            status, (errors.values.first as List).first as String);
-      }
-      return ApiException(status, j['message'] as String);
+      message = errors is Map && errors.isNotEmpty
+          ? (errors.values.first as List).first as String
+          : j['message'] as String;
     } catch (_) {
-      return ApiException(status, 'Something went wrong. Please try again');
+      // Not the API's own reply, such as a page from a proxy.
     }
+    return ApiException(status, message, code: code, retryAfter: retryAfter);
   }
 
   final int status;
   final String message;
+
+  /// The API's name for the reason, such as `stale_resource`.
+  final String code;
+
+  /// How long the API asked to wait, when it had too many requests.
+  final Duration? retryAfter;
+
+  /// Someone else changed the record first, so nothing was saved.
+  bool get stale => code == 'stale_resource';
+
+  /// The session can't be used any more.
+  bool get endsSession =>
+      status == 401 || code == 'account_suspended' || code == 'account_closed';
 
   @override
   String toString() => 'ApiException($status): $message';
@@ -62,13 +79,33 @@ class Api {
   const Api({this.baseUrl = apiUrl});
   final String baseUrl;
 
+  /// The server's name when it is on this computer or network, so a test build
+  /// is never mistaken for the real thing. Null for a hosted one.
+  String? get localHost {
+    final uri = Uri.parse(baseUrl);
+    return uri.scheme == 'https' ? null : uri.host;
+  }
+
   /// Calls `/api/v1/[path]`. An empty reply gives an empty map. Throws
   /// [ApiException] for an error reply, and the usual IO or timeout exceptions
   /// when the server can't be reached.
-  Future<Json> send(String method, String path, {Json? body, String? token}) =>
-      _request(method, path, token,
-          type: 'application/json',
-          body: body == null ? null : utf8.encode(jsonEncode(body)));
+  ///
+  /// A read the API was too busy for is tried once more when the wait it asks
+  /// for is short. Changes never are.
+  Future<Json> send(String method, String path,
+      {Json? body, String? token}) async {
+    Future<Json> request() => _request(method, path, token,
+        type: 'application/json',
+        body: body == null ? null : utf8.encode(jsonEncode(body)));
+    try {
+      return await request();
+    } on ApiException catch (e) {
+      final wait = e.retryAfter;
+      if (method != 'GET' || wait == null || wait.inSeconds > 10) rethrow;
+      await Future<void>.delayed(wait);
+      return request();
+    }
+  }
 
   /// Posts [file] as the form field [field], with any other [fields].
   Future<Json> upload(String path, String field, UploadFile file,
@@ -111,7 +148,12 @@ class Api {
       final response = await request.close().timeout(limit);
       final text = await response.transform(utf8.decoder).join().timeout(limit);
       if (response.statusCode < 200 || response.statusCode > 299) {
-        throw ApiException.fromBody(response.statusCode, text);
+        final wait = response.statusCode == 429
+            ? int.tryParse(
+                response.headers.value(HttpHeaders.retryAfterHeader) ?? '')
+            : null;
+        throw ApiException.fromBody(response.statusCode, text,
+            retryAfter: wait == null ? null : Duration(seconds: wait));
       }
       return text.isEmpty ? {} : jsonDecode(text) as Json;
     } finally {

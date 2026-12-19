@@ -450,6 +450,42 @@ class InlineSuccess extends StatelessWidget {
       );
 }
 
+/// Amber note for something to know about, with an optional way on.
+class InlineNotice extends StatelessWidget {
+  const InlineNotice(this.text, {super.key, this.action, this.onAction});
+  final String text;
+  final String? action;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        liveRegion: true,
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: SwivtColors.waitingBg,
+            borderRadius: BorderRadius.circular(SwivtRadius.control),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(text,
+                  style: sans(13, color: SwivtColors.noticeText, height: 1.5)),
+              if (onAction != null) ...[
+                const SizedBox(height: 8),
+                TextAction(
+                    label: action!,
+                    icon: LucideIcons.rotateCw,
+                    color: SwivtColors.noticeText,
+                    size: 13,
+                    onTap: onAction!),
+              ],
+            ],
+          ),
+        ),
+      );
+}
+
 /// Red note for something that failed.
 class InlineError extends StatelessWidget {
   const InlineError(this.text, {super.key});
@@ -470,15 +506,3 @@ class InlineError extends StatelessWidget {
       );
 }
 
-/// Small grey caption (`.demo-caption`).
-class DemoCaption extends StatelessWidget {
-  const DemoCaption(this.text, {super.key});
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(top: 20),
-        child: Text(text,
-            style: sans(12, color: SwivtColors.text3, height: 1.6)),
-      );
-}

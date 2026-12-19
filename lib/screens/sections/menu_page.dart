@@ -58,8 +58,33 @@ class _Items extends StatefulWidget {
 
 class _ItemsState extends State<_Items> {
   static const _all = 'All categories';
+  static const _pageSize = 12;
+
+  /// The API's status for each filter.
+  static const _statuses = {
+    'All': null,
+    'On the menu': 'published',
+    'Draft': 'draft',
+    'Archived': 'archived',
+  };
+
+  final _search = TextEditingController();
   int? _open;
   String _category = _all;
+  String _status = 'All';
+  int _page = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _search.addListener(() => setState(() => _page = 0));
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -87,9 +112,17 @@ class _ItemsState extends State<_Items> {
         final names = {
           for (final c in categories) c['id'] as int: c['name'] as String,
         };
-        final shown = _category == _all
-            ? items
-            : items.where((i) => names[i['category_id']] == _category).toList();
+        final search = _search.text.trim().toLowerCase();
+        final status = _statuses[_status];
+        final found = items.where((i) {
+          final category = names[i['category_id']] ?? '';
+          return (_category == _all || category == _category) &&
+              (status == null || i['status'] == status) &&
+              '${i['name']} $category'.toLowerCase().contains(search);
+        }).toList();
+        final pages = (found.length / _pageSize).ceil();
+        final page = _page.clamp(0, pages == 0 ? 0 : pages - 1);
+        final shown = found.skip(page * _pageSize).take(_pageSize);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -110,21 +143,45 @@ class _ItemsState extends State<_Items> {
             if (categories.isEmpty)
               const FormIntro('Add a category first, such as Mains or Drinks.')
             else ...[
-              Align(
-                alignment: Alignment.centerLeft,
-                child: SizedBox(
-                  width: 260,
-                  child: SwivtSelect(
-                    label: 'Show',
-                    value: _category,
-                    options: [_all, ...names.values],
-                    onChanged: (v) => setState(() => _category = v),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: SwivtInput(
+                        label: 'Search',
+                        controller: _search,
+                        hint: 'Item or category',
+                        optional: true),
                   ),
-                ),
+                  const SizedBox(width: 16),
+                  SizedBox(
+                    width: 260,
+                    child: SwivtSelect(
+                      label: 'Category',
+                      value: _category,
+                      options: [_all, ...names.values],
+                      onChanged: (v) => setState(() {
+                        _category = v;
+                        _page = 0;
+                      }),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Tabs(
+                labels: _statuses.keys.toList(),
+                active: _status,
+                onSelect: (s) => setState(() {
+                  _status = s;
+                  _page = 0;
+                }),
               ),
               const SizedBox(height: 16),
               RowsPanel(
-                empty: 'No items here yet.',
+                empty: items.isEmpty
+                    ? 'No items here yet.'
+                    : 'No items match. Try another word or filter.',
                 rows: [
                   for (final i in shown)
                     LiveRow(
@@ -138,6 +195,10 @@ class _ItemsState extends State<_Items> {
                     ),
                 ],
               ),
+              Pager(
+                  page: page,
+                  pages: pages,
+                  onPage: (p) => setState(() => _page = p)),
             ],
           ],
         );
@@ -167,9 +228,13 @@ class _Categories extends StatelessWidget {
       key: const ValueKey('categories'),
       load: () => session.list('$path/categories'),
       builder: (context, categories, reload) {
-        Future<void> open(String title, Widget form) async {
-          await showSwivtDialog<bool>(context,
-              title: title, builder: (_) => form);
+        Future<void> open(String title, Widget Function(Json? c) form,
+            [Json? category]) async {
+          await editRecord(context,
+              title: title,
+              form: form,
+              record: category,
+              path: '$path/categories/${category?['id']}');
           reload();
         }
 
@@ -195,7 +260,7 @@ class _Categories extends StatelessWidget {
                 PrimaryAction(
                     label: 'Add category',
                     onTap: () =>
-                        open('Add a category', _CategoryForm(path, null))),
+                        open('Add a category', (c) => _CategoryForm(path, c))),
             ]),
             const SizedBox(height: 20),
             RowsPanel(
@@ -227,19 +292,20 @@ class _Categories extends StatelessWidget {
                             'Serving times',
                             () => open(
                                 'When ${c['name']} is served',
-                                WeekEditor(
-                                  closedLabel: 'Not served',
-                                  periods:
-                                      (c['windows'] as List? ?? const [])
+                                (latest) => WeekEditor(
+                                      closedLabel: 'Not served',
+                                      periods: (latest!['windows'] as List? ??
+                                              const [])
                                           .cast<Json>(),
-                                  onSave: (windows) => session.call(
-                                      'PUT',
-                                      '$path/categories/${c['id']}/windows',
-                                      {
-                                        'version': c['version'],
-                                        'windows': windows,
-                                      }),
-                                ))),
+                                      onSave: (windows) => session.call(
+                                          'PUT',
+                                          '$path/categories/${c['id']}/windows',
+                                          {
+                                            'version': latest['version'],
+                                            'windows': windows,
+                                          }),
+                                    ),
+                                c)),
                         IconAction(LucideIcons.trash2, 'Delete ${c['name']}',
                             () async {
                           if (!await confirm(context,
@@ -259,7 +325,8 @@ class _Categories extends StatelessWidget {
                       ],
                     ],
                     onTap: canEdit
-                        ? () => open('Category', _CategoryForm(path, c))
+                        ? () =>
+                            open('Category', (c) => _CategoryForm(path, c), c)
                         : null,
                   ),
               ],
@@ -310,7 +377,7 @@ class _CategoryFormState extends State<_CategoryForm> with ApiForm {
               validator: maxLength(500)),
           SwivtSwitch('Show to customers', _visible,
               (v) => setState(() => _visible = v)),
-          if (error != null) InlineError(error!),
+          if (error != null) failure(),
           FormSubmit(
             label: 'Save',
             busy: busy,
@@ -345,9 +412,11 @@ class _Extras extends StatelessWidget {
       load: () => session.list('$path/modifier-groups?per_page=100'),
       builder: (context, groups, reload) {
         Future<void> edit([Json? group]) async {
-          await showSwivtDialog<bool>(context,
+          await editRecord(context,
               title: group == null ? 'Add a group of extras' : 'Extras',
-              builder: (_) => _ExtrasForm(path, group));
+              form: (g) => _ExtrasForm(path, g),
+              record: group,
+              path: '$path/modifier-groups/${group?['id']}');
           reload();
         }
 
@@ -515,7 +584,7 @@ class _ExtrasFormState extends State<_ExtrasForm> with ApiForm {
               rows: _options,
               allowFree: true,
               onChanged: () => setState(() {})),
-          if (error != null) InlineError(error!),
+          if (error != null) failure(),
           FormSubmit(label: 'Save', busy: busy, onPressed: _save),
         ],
       );
