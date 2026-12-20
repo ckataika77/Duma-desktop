@@ -394,13 +394,22 @@ void main() {
     await tester.enterText(field('Business email'), 'lake@example.com');
     await tester.enterText(field('City'), 'Mangochi');
     await tester.enterText(field('Street address'), 'Shore Road');
+    await tester.enterText(field('Branch latitude (optional)'), '-14.4781');
+    await tap(tester, find.widgetWithText(FormSubmit, 'Save'));
+    expect(find.text('Add both, or neither'), findsOneWidget);
+    await tester.enterText(field('Branch longitude (optional)'), '35.2645');
     await tap(tester, find.widgetWithText(FormSubmit, 'Save'));
     expect(find.text('Send for review'), findsNothing);
     expect(find.textContaining('can’t be sent for review yet'), findsOneWidget);
     expect(
         api.sent
             .firstWhere((s) => s.$1 == 'POST restaurant-applications')
-            .$2!['registration_number'],
-        isNull);
+            .$2!,
+        allOf(
+          containsPair('registration_number', null),
+          containsPair('branch_address', null),
+          containsPair('branch_latitude', '-14.4781'),
+          containsPair('branch_longitude', '35.2645'),
+        ));
   });
 }

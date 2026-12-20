@@ -24,7 +24,8 @@ class ApiException implements Exception {
   });
 
   /// Reads the API's `{message, code, errors?}` reply. A validation failure
-  /// gives its first field error, which is the part someone can act on.
+  /// gives its first field error, which is the part someone can act on. Errors
+  /// that aren't text leave the message to speak for them.
   factory ApiException.fromBody(
     int status,
     String body, {
@@ -36,9 +37,10 @@ class ApiException implements Exception {
       final j = jsonDecode(body) as Json;
       code = j['code'] as String? ?? '';
       final errors = j['errors'];
-      message = errors is Map && errors.isNotEmpty
-          ? (errors.values.first as List).first as String
-          : j['message'] as String;
+      final first =
+          errors is Map && errors.isNotEmpty ? errors.values.first : null;
+      final problem = first is List && first.isNotEmpty ? first.first : null;
+      message = problem is String ? problem : j['message'] as String;
     } catch (_) {
       // Not the API's own reply, such as a page from a proxy.
     }

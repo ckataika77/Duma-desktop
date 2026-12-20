@@ -102,9 +102,10 @@ class _ApplicationFormState extends State<_ApplicationForm> with ApiForm {
       'description',
     ])
       f: TextEditingController(text: '${widget.application?[f] ?? ''}'),
-    'branch_name': TextEditingController(
-      text: '${(widget.application?['branch'] as Map?)?['name'] ?? ''}',
-    ),
+    for (final f in ['name', 'address', 'latitude', 'longitude'])
+      'branch_$f': TextEditingController(
+        text: '${(widget.application?['branch'] as Map?)?[f] ?? ''}',
+      ),
   };
 
   @override
@@ -131,6 +132,25 @@ class _ApplicationFormState extends State<_ApplicationForm> with ApiForm {
     maxLines: lines,
     validator: (v) => maxLength(max)(v) ?? check?.call(v),
   );
+
+  SwivtInput _degrees(
+    String field,
+    String other,
+    String label,
+    double limit,
+    String hint,
+  ) =>
+      _input(field, label, 20, hint: hint, check: (v) {
+        if (v!.trim().isEmpty) {
+          return _fields[other]!.text.trim().isEmpty
+              ? null
+              : 'Add both, or neither';
+        }
+        final n = double.tryParse(v.trim());
+        return n == null || n.abs() > limit
+            ? 'Enter a number such as $hint'
+            : null;
+      });
 
   Future<void> _save() async {
     Json? saved;
@@ -180,6 +200,21 @@ class _ApplicationFormState extends State<_ApplicationForm> with ApiForm {
         ),
       ),
       _input('address', 'Street address', 500, optional: false),
+      _input(
+        'branch_address',
+        'First branch address (optional)',
+        500,
+        hint: 'Same as the restaurant',
+      ),
+      FormTwo(
+        _degrees('branch_latitude', 'branch_longitude',
+            'Branch latitude (optional)', 90, '-13.9626'),
+        _degrees('branch_longitude', 'branch_latitude',
+            'Branch longitude (optional)', 180, '33.7741'),
+      ),
+      const FormIntro(
+        'Delivery needs the map position. In Google Maps, right-click the branch to copy it.',
+      ),
       _input('description', 'About the restaurant (optional)', 2000, lines: 5),
       if (error != null) InlineError(error!),
       FormSubmit(label: 'Save', busy: busy, onPressed: _save),
@@ -405,6 +440,12 @@ class ApplicationFacts extends StatelessWidget {
           ('City', a['city']),
           ('Address', a['address']),
           ('First branch', (a['branch'] as Map)['name']),
+          ('Branch address', (a['branch'] as Map)['address']),
+          if ((a['branch'] as Map)['latitude'] != null)
+            (
+              'Map position',
+              '${(a['branch'] as Map)['latitude']}, ${(a['branch'] as Map)['longitude']}',
+            ),
           ('About', a['description']),
         ])
           if (value != null)
