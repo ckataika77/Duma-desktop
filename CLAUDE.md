@@ -20,6 +20,13 @@ anything people see; `duma` and `swivt` stay in code. Customers order on the web
   `ApiForm` already offer the latest version, so use them for new forms.
 - An entry in `errors` isn't always text. `ApiException` falls back to `message`.
 - Changes are never retried by themselves.
+- Decisions about money need the administrator's password and a code from their
+  authenticator app, which then count for ten minutes. `strongly` (`ask.dart`)
+  asks for them.
+- The local payment provider is a pretend one that never answers by itself, so a
+  payment started there stays unpaid until it is settled by hand.
+- Never run the API's own tests (`php artisan test`, `composer test`) against a
+  local database in use: they empty it.
 
 ## Structure
 
