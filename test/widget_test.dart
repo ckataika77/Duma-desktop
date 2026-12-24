@@ -16,7 +16,7 @@ void main() {
     await pumpHub(tester);
     await tester.pumpAndSettle();
     const sections = {
-      'Orders': 'Orders aren’t available yet',
+      'Orders': 'Add a branch first. Its orders will show here.',
       'Menu': 'Menu items',
       'Analytics': 'Analytics aren’t available yet',
       'Payouts': 'Payouts aren’t available yet',
@@ -25,7 +25,8 @@ void main() {
       'Branches': 'Your branches',
       'Promotions': 'Promotions aren’t available yet',
       'Reviews': 'Reviews aren’t available yet',
-      'Reports': 'Reports aren’t available yet',
+      'Payments': 'No payments in these days.',
+      'Refunds': 'No refunds to decide.',
       'Overview': 'Today at Basil & Bloom',
     };
     for (final MapEntry(key: section, value: text) in sections.entries) {

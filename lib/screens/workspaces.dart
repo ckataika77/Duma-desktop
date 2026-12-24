@@ -31,50 +31,45 @@ const sections = <Workspace, List<(String, List<Section>)>>{
       [
         Section(LucideIcons.layoutDashboard, 'Overview', ''),
         Section(LucideIcons.shoppingBag, 'Orders',
-            'New and past orders at your branches',
-            need: Can.orders,
-            soon: (
-              'Orders aren’t available yet',
-              'Customers can’t order on DumaBuy yet. When they can, new and past orders for your branches will be here.'
-            )),
+            'New and past orders at the branch you work at',
+            need: Can.orders),
         Section(LucideIcons.utensilsCrossed, 'Menu',
             'Items, prices, extras and what each branch has'),
         Section(LucideIcons.star, 'Reviews', 'What customers say about you',
             soon: (
               'Reviews aren’t available yet',
-              'Customers can’t leave reviews yet. They will start once ordering does.'
+              'Customers can’t leave reviews yet. They will show here when they can.'
             )),
       ]
     ),
     (
       'Business',
       [
+        Section(LucideIcons.walletCards, 'Payments',
+            'What customers paid you, online and in cash',
+            need: Can.finance),
+        Section(LucideIcons.undo2, 'Refunds',
+            'Paid deliveries that failed, for you to decide',
+            need: Can.decideRefunds),
         Section(LucideIcons.chartColumn, 'Analytics',
             'How your restaurant is doing',
             need: Can.finance,
             soon: (
               'Analytics aren’t available yet',
-              'Sales and best sellers will show here once you have orders to count.'
+              'Best sellers and busy hours will show here.'
             )),
-        Section(LucideIcons.walletCards, 'Payouts',
+        Section(LucideIcons.landmark, 'Payouts',
             'Money paid out to your restaurant',
             need: Can.finance,
             soon: (
               'Payouts aren’t available yet',
-              'Your balance and payments to you will show here once customers can pay on DumaBuy.'
+              'Your balance and what DumaBuy pays you will show here.'
             )),
         Section(LucideIcons.zap, 'Promotions', 'Offers and discounts',
             need: Can.manageMenu,
             soon: (
               'Promotions aren’t available yet',
               'You’ll be able to set up offers and discounts here.'
-            )),
-        Section(LucideIcons.packageCheck, 'Reports',
-            'Figures to keep for your records',
-            need: Can.finance,
-            soon: (
-              'Reports aren’t available yet',
-              'You’ll be able to download your sales and payouts here.'
             )),
       ]
     ),
@@ -106,7 +101,7 @@ const sections = <Workspace, List<(String, List<Section>)>>{
             LucideIcons.shoppingBag, 'Live orders', 'Orders across DumaBuy',
             soon: (
               'Live orders aren’t available yet',
-              'Orders across DumaBuy will show here once customers can order.'
+              'Restaurants see their own orders. A list across DumaBuy will show here.'
             )),
         Section(LucideIcons.usersRound, 'Customers', 'Who orders on DumaBuy',
             soon: (
@@ -133,27 +128,26 @@ const sections = <Workspace, List<(String, List<Section>)>>{
     (
       'Money',
       [
-        Section(LucideIcons.walletCards, 'Finance',
-            'Sales, commission and payouts',
-            soon: (
-              'Finance isn’t available yet',
-              'Sales, commission and payouts will show here once payments are on.'
-            )),
-        Section(LucideIcons.undo2, 'Refunds', 'Money to give back',
-            soon: (
-              'Refunds aren’t available yet',
-              'Refund requests will show here once payments are on.'
-            )),
+        Section(LucideIcons.bell, 'Alerts',
+            'What payments need a person for'),
+        Section(LucideIcons.walletCards, 'Payments',
+            'Online payments, and the ones to check'),
+        Section(LucideIcons.undo2, 'Refunds', 'Money to give back'),
+        Section(LucideIcons.circleQuestionMark, 'Unmatched money',
+            'Money that doesn’t fit an order'),
         Section(LucideIcons.messageSquareWarning, 'Complaints',
             'What customers need put right',
             soon: (
               'Complaints aren’t available yet',
               'Customer complaints will show here once they can be sent.'
             )),
-        Section(LucideIcons.packageCheck, 'Reports', 'Figures across DumaBuy',
+        Section(LucideIcons.packageCheck, 'Reports',
+            'Payments, balances and how they compare with the provider'),
+        Section(LucideIcons.landmark, 'Payouts',
+            'Commission, and what restaurants are paid',
             soon: (
-              'Reports aren’t available yet',
-              'Platform reports will show here once orders come in.'
+              'Payouts aren’t available yet',
+              'Commission and payments to restaurants will show here.'
             )),
       ]
     ),
@@ -164,12 +158,8 @@ const sections = <Workspace, List<(String, List<Section>)>>{
             'What restaurants’ delivery zones must stay inside'),
         Section(LucideIcons.listChecks, 'Lists',
             'Cuisines, business types and documents'),
-        Section(LucideIcons.shieldCheck, 'Permissions',
-            'What each administrator can do',
-            soon: (
-              'Permissions aren’t available yet',
-              'Administrators’ permissions will be managed here.'
-            )),
+        Section(LucideIcons.shieldCheck, 'Administrators',
+            'Who may decide about money'),
         Section(LucideIcons.history, 'Audit logs',
             'What administrators have changed',
             soon: (
@@ -194,18 +184,18 @@ const sections = <Workspace, List<(String, List<Section>)>>{
             'What your people can order',
             soon: (
               'Meal plans aren’t available yet',
-              'Your team’s meal plans will show here once ordering opens.'
+              'Your team’s meal plans will show here once organisations can order.'
             )),
         Section(LucideIcons.shoppingBag, 'Orders',
             'What your organisation ordered',
             soon: (
               'Orders aren’t available yet',
-              'Your organisation’s orders will show here once ordering opens.'
+              'Your organisation’s orders will show here once organisations can order.'
             )),
         Section(LucideIcons.utensils, 'Group orders', 'One order for everyone',
             soon: (
               'Group orders aren’t available yet',
-              'You’ll start shared orders here once ordering opens.'
+              'You’ll start shared orders here once organisations can order.'
             )),
       ]
     ),
@@ -217,7 +207,7 @@ const sections = <Workspace, List<(String, List<Section>)>>{
         Section(LucideIcons.walletCards, 'Billing', 'Invoices and budgets',
             soon: (
               'Billing isn’t available yet',
-              'Invoices and budgets will show here once payments are on.'
+              'Invoices and budgets will show here once organisations can order.'
             )),
         Section(LucideIcons.mapPin, 'Locations', 'Where your food goes',
             soon: (
@@ -227,7 +217,7 @@ const sections = <Workspace, List<(String, List<Section>)>>{
         Section(LucideIcons.packageCheck, 'Reports', 'What meals cost you',
             soon: (
               'Reports aren’t available yet',
-              'Meal spending will show here once orders come in.'
+              'Meal spending will show here once organisations can order.'
             )),
       ]
     ),

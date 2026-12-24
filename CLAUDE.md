@@ -29,15 +29,18 @@ anything people see; `duma` and `swivt` stay in code. Customers order on the web
   `abilities` yet, so they follow from the role; keep them in step with
   `RestaurantRole` in the API.
 - `lib/widgets/live.dart` (`ApiView`, `ApiForm`, `editRecord`, `act`, `confirm`,
-  `LiveRow`), `forms.dart` and `common.dart`: shared pieces. Look there first.
+  `LiveRow`), `ask.dart` (`askFor`, `strongly`), `lists.dart` (`QueryList`, `Facts`),
+  `forms.dart` and `common.dart`: shared pieces. Look there first.
 - Colours come from `SwivtColors` and corners from `SwivtRadius`
   (`lib/theme/swivt_theme.dart`), matching the web app. Orange is for small
   markers; buttons are ink.
 
 ## Waiting for the API
 
-- Orders, payments, payouts, riders, reviews, reports and catering have no
-  endpoints.
+- Payouts, riders, reviews, reports, promotions and catering have no endpoints.
+- Nothing is pushed, so order screens ask again on a timer.
+- A restaurant's order list can't be filtered by delivery or pickup, or sorted
+  newest first, and there is no list of orders across all restaurants.
 - There is no list of institutions for administrators, no list of business types
   for applicants, no hold state on an administrator's branches, and no ids in
   the public cuisine list.

@@ -21,15 +21,25 @@ class OperationsOverview extends StatelessWidget {
     return ApiView(
       skeleton: const [
         SkeletonFigures(3),
+        SizedBox(height: 28),
+        PartHeading('Money that needs you'),
+        SkeletonFigures(4),
       ],
       load: () => Future.wait([
         session.count('admin/restaurants?status=active'),
         session.count('admin/restaurants'),
         session.count('admin/restaurant-applications?status=submitted'),
         session.count('admin/restaurant-applications?status=changes_requested'),
+        session.count('admin/payment-alerts'),
+        session.count('admin/payments?status=verifying'),
+        session.count('admin/refund-cases'),
+        session.count('admin/suspense-items'),
       ]),
       builder: (context, counts, _) {
-        final [active, all, waiting, sentBack] = counts;
+        final [
+          active, all, waiting, sentBack, //
+          alerts, payments, refunds, unmatched,
+        ] = counts;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -42,12 +52,17 @@ class OperationsOverview extends StatelessWidget {
                   () => onNavigate('Applications')),
             ]),
             const SizedBox(height: 28),
-            const ComingSoon(
-              icon: LucideIcons.shoppingBag,
-              title: 'Orders aren’t available yet',
-              text:
-                  'Live orders and sales across DumaBuy will show here once customers can order.',
-            ),
+            const PartHeading('Money that needs you'),
+            Figures([
+              Figure('Alerts', '$alerts', 'still open',
+                  () => onNavigate('Alerts')),
+              Figure('Payments', '$payments', 'to check',
+                  () => onNavigate('Payments')),
+              Figure('Refunds', '$refunds', 'to decide or approve',
+                  () => onNavigate('Refunds')),
+              Figure('Unmatched money', '$unmatched', 'to settle',
+                  () => onNavigate('Unmatched money')),
+            ]),
           ],
         );
       },

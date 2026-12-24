@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../data/api.dart';
@@ -8,11 +11,15 @@ import '../widgets/common.dart';
 import '../widgets/forms.dart';
 import '../widgets/live.dart';
 import '../widgets/skeleton.dart';
+import 'sections/administrators.dart';
 import 'sections/branches_page.dart';
 import 'sections/institutions.dart';
 import 'sections/menu_page.dart';
+import 'sections/money.dart';
 import 'sections/operations.dart';
+import 'sections/orders.dart';
 import 'sections/overview_page.dart';
+import 'sections/payments_admin.dart';
 import 'sections/restaurants_page.dart';
 import 'sections/review.dart';
 import 'sections/settings_page.dart';
@@ -61,6 +68,54 @@ class _HubState extends State<Hub> {
 
   final _scroll = ScrollController();
 
+  /// Orders waiting for an answer at the branch being worked at, watched from
+  /// every section because nobody can be asked to keep Orders open.
+  int _newOrders = 0;
+  String? _watched;
+  Timer? _watch;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final session = SessionScope.of(context);
+    final restaurant = session.restaurant;
+    final branch = session.branch?['id'] as int?;
+    final path =
+        session.workspace == Workspace.restaurant &&
+            restaurant != null &&
+            branch != null &&
+            restaurant.can(Can.manageOrders)
+        ? ordersPath(restaurant, branch)
+        : null;
+    if (path == _watched) return;
+    _watched = path;
+    _newOrders = 0;
+    _watch?.cancel();
+    if (path == null) return;
+    _countNew(first: true);
+    _watch = Timer.periodic(ordersEvery, (_) => _countNew());
+  }
+
+  Future<void> _countNew({bool first = false}) async {
+    final path = _watched;
+    final int count;
+    try {
+      count = await SessionScope.read(
+        context,
+      ).count('$path?status[]=pending');
+    } catch (_) {
+      return; // The next one may work, and the page itself says what is wrong.
+    }
+    if (!mounted || path != _watched || count == _newOrders) return;
+    if (count > _newOrders && !first) {
+      SystemSound.play(SystemSoundType.alert);
+      if (_chosen != 'Orders') {
+        showToast(ScaffoldMessenger.of(context), 'A new order has come in');
+      }
+    }
+    setState(() => _newOrders = count);
+  }
+
   void _go(String section) {
     if (section == _chosen) return;
     setState(() => _chosen = section);
@@ -74,6 +129,7 @@ class _HubState extends State<Hub> {
 
   @override
   void dispose() {
+    _watch?.cancel();
     _scroll.dispose();
     super.dispose();
   }
@@ -92,6 +148,12 @@ class _HubState extends State<Hub> {
         'Institutions' => const OperationsInstitutions(),
         'Delivery limits' => const DeliveryLimits(),
         'Lists' => const ReferenceLists(),
+        'Alerts' => const PaymentAlerts(),
+        'Payments' => const OperationsPayments(),
+        'Refunds' => const OperationsRefunds(),
+        'Unmatched money' => const UnmatchedMoney(),
+        'Reports' => const PaymentReports(),
+        'Administrators' => const Administrators(),
         _ => OperationsOverview(onNavigate: _go),
       },
       Workspace.work => _workSection(session, active.name),
@@ -115,6 +177,9 @@ class _HubState extends State<Hub> {
             const SizedBox(height: 24),
           ],
           switch (section) {
+            'Orders' => OrdersPage(restaurant: restaurant),
+            'Payments' => RestaurantPayments(restaurant: restaurant),
+            'Refunds' => RestaurantRefunds(restaurant: restaurant),
             'Menu' => MenuPage(restaurant: restaurant),
             'Team' => TeamPage(
               title: 'Your team',
@@ -219,7 +284,12 @@ class _HubState extends State<Hub> {
       body: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _Sidebar(active: active, onSelect: _go, onWorkspace: _openWorkspace),
+          _Sidebar(
+            newOrders: _newOrders,
+            active: active,
+            onSelect: _go,
+            onWorkspace: _openWorkspace,
+          ),
           Expanded(
             child: SingleChildScrollView(
               controller: _scroll,
@@ -280,10 +350,12 @@ class _PageHeader extends StatelessWidget {
 
 class _Sidebar extends StatelessWidget {
   const _Sidebar({
+    required this.newOrders,
     required this.active,
     required this.onSelect,
     required this.onWorkspace,
   });
+  final int newOrders;
   final String active;
   final ValueChanged<String> onSelect;
   final ValueChanged<Workspace> onWorkspace;
@@ -369,6 +441,7 @@ class _Sidebar extends StatelessWidget {
                             key: ValueKey('nav-$item'),
                             icon: icon,
                             label: item,
+                            badge: item == 'Orders' ? newOrders : 0,
                             active: active == item,
                             onTap: () => onSelect(item),
                           ),
@@ -596,11 +669,15 @@ class _NavButton extends StatelessWidget {
     required this.label,
     required this.active,
     required this.onTap,
+    this.badge = 0,
   });
 
   final IconData icon;
   final String label;
   final bool active;
+
+  /// How many things wait there. Not shown for none.
+  final int badge;
   final VoidCallback onTap;
 
   @override
@@ -628,6 +705,25 @@ class _NavButton extends StatelessWidget {
                     style: sans(13,
                         weight: active ? FontWeight.w500 : FontWeight.w400)),
               ),
+              if (badge > 0)
+                Container(
+                  key: ValueKey('badge-$label'),
+                  constraints: const BoxConstraints(minWidth: 20),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  alignment: Alignment.center,
+                  height: 20,
+                  decoration: BoxDecoration(
+                    color: SwivtColors.accentSoft,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text('$badge',
+                      style: sans(12,
+                          weight: FontWeight.w500,
+                          color: SwivtColors.accentInk,
+                          height: 1.2,
+                          tabular: true)),
+                ),
             ],
           ),
         ),

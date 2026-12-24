@@ -57,9 +57,23 @@ class FakeApi extends Api {
   Future<Map<String, dynamic>> send(String method, String path,
       {Map<String, dynamic>? body, String? token}) async {
     sent.add(('$method $path', body, token));
-    // A list no test cares about is empty.
+    // A list or report no test cares about is empty.
     final reply = replies['$method $path'] ??
-        (method == 'GET' ? {'data': <Object>[]} : null)!;
+        (method == 'GET'
+            ? {
+                'data': path.contains(RegExp('payment-(summary|report)'))
+                    ? {
+                        'group_by': 'day',
+                        for (final part in [
+                          'payments',
+                          'refunds',
+                          'cash_collected',
+                        ])
+                          part: <Object>[],
+                      }
+                    : <Object>[],
+              }
+            : null)!;
     if (reply is Map) return reply.cast<String, dynamic>();
     throw reply;
   }

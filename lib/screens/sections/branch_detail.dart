@@ -520,6 +520,7 @@ class _DeliverySettingsFormState extends State<_DeliverySettingsForm>
     with ApiForm {
   late bool _delivery = widget.settings['offers_delivery'] == true;
   late bool _pickup = widget.settings['offers_pickup'] == true;
+  late bool _scheduled = widget.settings['accepts_scheduled_orders'] == true;
   late final _minutes = TextEditingController(
       text: '${widget.settings['preparation_minutes'] ?? ''}');
   late final _minimum = TextEditingController(
@@ -546,8 +547,12 @@ class _DeliverySettingsFormState extends State<_DeliverySettingsForm>
                 on ? (v) => setState(() => _delivery = v) : null),
             SwivtSwitch('Offers pickup', _pickup,
                 on ? (v) => setState(() => _pickup = v) : null),
+            SwivtSwitch('Takes orders for later', _scheduled,
+                on ? (v) => setState(() => _scheduled = v) : null),
           ],
         ),
+        const FormIntro(
+            'With orders for later on, customers can choose a time up to 7 days ahead, while the branch is open.'),
         FormTwo(
           SwivtInput(
               label: 'Preparation time (minutes)',
@@ -566,6 +571,7 @@ class _DeliverySettingsFormState extends State<_DeliverySettingsForm>
                   .call('PATCH', '${widget.path}/delivery-settings', {
                 'offers_delivery': _delivery,
                 'offers_pickup': _pickup,
+                'accepts_scheduled_orders': _scheduled,
                 'preparation_minutes': int.parse(_minutes.text),
                 'minimum_order_minor': parseKwacha(_minimum.text),
               }),

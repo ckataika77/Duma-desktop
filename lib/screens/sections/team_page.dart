@@ -10,11 +10,11 @@ import '../../widgets/live.dart';
 import '../../widgets/skeleton.dart';
 
 const _roleHelp = {
-  'owner': 'Everything, including the restaurant’s profile and money',
-  'manager': 'Branches, team, menu and orders',
-  'cashier': 'Orders, pausing orders and what is sold out',
+  'owner': 'Everything, including the restaurant’s profile, money and refunds',
+  'manager': 'Branches, team, menu, orders and cash',
+  'cashier': 'Accepting orders, cash, pausing orders and what is sold out',
   'kitchen': 'Preparing orders and what is sold out',
-  'dispatcher': 'Sending orders out',
+  'dispatcher': 'Sending deliveries out and recording their cash',
 };
 const _workRoleHelp = {
   'manager': 'Members, invitations and the organisation’s details',

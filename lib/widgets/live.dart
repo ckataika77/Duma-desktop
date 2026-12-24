@@ -20,7 +20,11 @@ class ApiView<T> extends StatefulWidget {
       {super.key,
       required this.load,
       required this.builder,
+      this.every,
       this.skeleton = const [SkeletonRows()]});
+
+  /// Loads again this often, for what changes by itself.
+  final Duration? every;
 
   /// The shape of what [builder] makes, shown until the first load is done.
   final List<Widget> skeleton;
@@ -36,11 +40,30 @@ class _ApiViewState<T> extends State<ApiView<T>> {
   T? _data;
   String? _error;
   int _latest = 0;
+  Timer? _timer;
+  bool _polling = false;
 
   @override
   void initState() {
     super.initState();
     _load();
+    if (widget.every case final every?) {
+      _timer = Timer.periodic(every, (_) => _poll());
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  /// Waits for the last one, so a slow connection doesn't pile them up.
+  Future<void> _poll() async {
+    if (_polling) return;
+    _polling = true;
+    await _load();
+    _polling = false;
   }
 
   Future<void> _load() async {
@@ -306,8 +329,12 @@ class Tabs extends StatelessWidget {
       {super.key,
       required this.labels,
       required this.active,
-      required this.onSelect});
+      required this.onSelect,
+      this.counts = const {}});
   final List<String> labels;
+
+  /// How many are behind a tab. Says nothing for none.
+  final Map<String, int> counts;
   final String active;
   final ValueChanged<String> onSelect;
 
@@ -336,7 +363,10 @@ class Tabs extends StatelessWidget {
                         : Colors.transparent,
                     padding:
                         const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-                    child: Text(label,
+                    child: Text(
+                        (counts[label] ?? 0) == 0
+                            ? label
+                            : '$label  ${counts[label]}',
                         style: sans(13,
                             weight: FontWeight.w500,
                             color: label == active

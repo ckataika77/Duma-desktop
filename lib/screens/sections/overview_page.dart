@@ -7,6 +7,7 @@ import '../../theme/swivt_theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/live.dart';
 import '../../widgets/skeleton.dart';
+import 'orders.dart';
 
 /// The overview on its way, also shown while the restaurant itself loads.
 List<Widget> overviewSkeleton(int figures) => [
@@ -93,6 +94,10 @@ class OverviewPage extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (restaurant.can(Can.orders))
+              OrdersAtAGlance(
+                  restaurant: restaurant, onOpen: () => onNavigate('Orders')),
+            const PartHeading('Your restaurant'),
             Figures(cards),
             if (todo.isNotEmpty) ...[
               const SizedBox(height: 28),
@@ -130,13 +135,6 @@ class OverviewPage extends StatelessWidget {
                     ),
                 ],
               ),
-            const SizedBox(height: 28),
-            const ComingSoon(
-              icon: LucideIcons.shoppingBag,
-              title: 'Orders aren’t available yet',
-              text:
-                  'Today’s orders, sales and what’s in the kitchen will show here once customers can order on DumaBuy.',
-            ),
           ],
         );
       },

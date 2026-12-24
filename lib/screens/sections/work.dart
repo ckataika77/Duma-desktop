@@ -49,7 +49,7 @@ class WorkOverview extends StatelessWidget {
           icon: LucideIcons.utensils,
           title: 'Meals aren’t available yet',
           text:
-              'Your meal plans and shared orders will show here once customers can order on DumaBuy.',
+              'Your meal plans and shared orders will show here once organisations can order on DumaBuy.',
         ),
       ],
     );

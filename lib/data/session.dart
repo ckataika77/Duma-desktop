@@ -17,6 +17,16 @@ enum Can {
   pause({'pause_order_intake'}),
   stock({'manage_menu_availability'}),
   orders({'manage_orders', 'prepare_orders', 'dispatch_orders'}),
+
+  /// Accept, reject and cancel orders, and hand over pickups.
+  manageOrders({'manage_orders'}),
+  prepareOrders({'prepare_orders'}),
+
+  /// Send deliveries out and say how they ended.
+  dispatchOrders({'dispatch_orders'}),
+  recordCash({'record_cash_collections'}),
+  reverseCash({'reverse_cash_collections'}),
+  decideRefunds({'decide_refunds'}),
   finance({'view_finance'});
 
   const Can(this.names);
@@ -24,6 +34,23 @@ enum Can {
   /// Any one of these is enough.
   final Set<String> names;
 }
+
+/// What each role but the owner may do, as RestaurantRole::ABILITIES has it. An
+/// owner may do everything.
+const _roleAbilities = {
+  'manager': {
+    'manage_branches', 'manage_staff', 'manage_menu', 'manage_orders', //
+    'prepare_orders', 'dispatch_orders', 'pause_order_intake',
+    'manage_menu_availability', 'record_cash_collections',
+    'reverse_cash_collections',
+  },
+  'cashier': {
+    'manage_orders', 'pause_order_intake', 'manage_menu_availability', //
+    'record_cash_collections',
+  },
+  'kitchen': {'prepare_orders', 'manage_menu_availability'},
+  'dispatcher': {'dispatch_orders', 'record_cash_collections'},
+};
 
 /// A restaurant the signed-in user belongs to.
 class MyRestaurant {
@@ -53,15 +80,8 @@ class MyRestaurant {
 
   bool can(Can ability) =>
       _abilities?.any(ability.names.contains) ??
-      switch (role) {
-        'owner' => true,
-        'manager' => ability != Can.editProfile && ability != Can.finance,
-        'cashier' =>
-          const {Can.orders, Can.pause, Can.stock}.contains(ability),
-        'kitchen' => ability == Can.orders || ability == Can.stock,
-        'dispatcher' => ability == Can.orders,
-        _ => false,
-      };
+      (role == 'owner' ||
+          (_roleAbilities[role] ?? const {}).any(ability.names.contains));
 
   /// The shared menu belongs to every branch, so it needs all of them.
   bool get canEditMenu =>

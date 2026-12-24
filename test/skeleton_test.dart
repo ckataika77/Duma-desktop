@@ -30,15 +30,31 @@ void main() {
       ..devicePixelRatio = 1;
   });
 
-  for (final page in ['Overview', 'Menu', 'Branches', 'Team', 'Settings']) {
+  for (final page in [
+    'Overview',
+    'Orders',
+    'Payments',
+    'Refunds',
+    'Menu',
+    'Branches',
+    'Team',
+    'Settings',
+  ]) {
     testWidgets('$page shows a skeleton until it loads', (tester) async {
-      final api = SlowApi();
+      final api = SlowApi({
+        'GET restaurants/1/branches': {
+          'data': [branch],
+        },
+      });
       final session =
           Session(api: api, store: MemoryStore({'token': 'token-1'}));
       await session.restore();
       api.gate = Completer();
       await tester.pumpWidget(SwivtDesktopApp(session: session));
-      await tester.tap(find.byKey(ValueKey('nav-$page')));
+      final nav = find.byKey(ValueKey('nav-$page'));
+      await tester.scrollUntilVisible(nav, 100,
+          scrollable: find.byType(Scrollable).first);
+      await tester.tap(nav);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.byType(Skeleton), findsWidgets);
@@ -54,6 +70,9 @@ void main() {
     ('operations', 'Restaurants'),
     ('operations', 'Applications'),
     ('operations', 'Delivery limits'),
+    ('operations', 'Alerts'),
+    ('operations', 'Unmatched money'),
+    ('operations', 'Administrators'),
     ('operations', 'Lists'),
     ('work', 'Overview'),
     ('work', 'Members'),
@@ -85,7 +104,10 @@ void main() {
       await session.restore();
       api.gate = Completer();
       await tester.pumpWidget(SwivtDesktopApp(session: session));
-      await tester.tap(find.byKey(ValueKey('nav-$page')));
+      final nav = find.byKey(ValueKey('nav-$page'));
+      await tester.scrollUntilVisible(nav, 100,
+          scrollable: find.byType(Scrollable).first);
+      await tester.tap(nav);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.byType(Skeleton), findsWidgets);
