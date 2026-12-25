@@ -16,6 +16,9 @@ const networks = {
   'tnm_mpamba': 'TNM Mpamba',
 };
 
+/// Replaced in tests.
+DateTime Function() clockNow = DateTime.now;
+
 int _sum(List<Json> rows, String field) =>
     rows.fold(0, (n, r) => n + (r[field] as int? ?? 0));
 
@@ -36,29 +39,37 @@ class ReportPeriod extends StatefulWidget {
 }
 
 class _ReportPeriodState extends State<ReportPeriod> {
-  static final _now = DateTime.now();
   static const _spans = {'7 days': 7, '30 days': 30, '90 days': 90};
   String _span = '30 days';
-  late DateTime _to = DateTime(_now.year, _now.month, _now.day);
+
+  /// The days chosen under Other days.
+  late DateTime _to = _back(1);
   late DateTime _from = _back(30);
   late String _group = widget.groups.keys.firstOrNull ?? 'day';
   bool _test = false;
 
-  DateTime _back(int days) =>
-      DateTime(_now.year, _now.month, _now.day - days + 1);
+  /// The first of the last [days] days. The app may stay open past midnight,
+  /// so today is asked for each time.
+  static DateTime _back(int days) {
+    final now = clockNow();
+    return DateTime(now.year, now.month, now.day - days + 1);
+  }
 
   @override
   Widget build(BuildContext context) {
     final local = SessionScope.of(context).api.localHost != null;
+    final days = _spans[_span];
+    final from = days == null ? _from : _back(days);
+    final to = days == null ? _to : _back(1);
     // The API takes at most 366 days.
-    final wrong = _to.isBefore(_from)
+    final wrong = to.isBefore(from)
         ? 'The last day is before the first.'
-        : _to.difference(_from).inDays > 364
+        : to.difference(from).inDays > 364
             ? 'Choose a year or less.'
             : null;
     final query = Uri(queryParameters: {
-      'from': isoDay(_from),
-      'to': isoDay(_to),
+      'from': isoDay(from),
+      'to': isoDay(to),
       if (widget.groups.isNotEmpty) 'group_by': _group,
       if (_test) 'mode': 'test',
     }).query;
@@ -75,11 +86,10 @@ class _ReportPeriodState extends State<ReportPeriod> {
                 labels: [..._spans.keys, 'Other days'],
                 active: _span,
                 onSelect: (s) => setState(() {
+                  // Other days start from the ones on screen.
+                  _from = from;
+                  _to = to;
                   _span = s;
-                  if (_spans[s] case final days?) {
-                    _from = _back(days);
-                    _to = DateTime(_now.year, _now.month, _now.day);
-                  }
                 }),
               ),
             ),

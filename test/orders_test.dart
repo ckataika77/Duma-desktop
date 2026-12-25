@@ -1,6 +1,7 @@
 import 'package:duma_desktop/data/api.dart';
 import 'package:duma_desktop/data/session.dart';
 import 'package:duma_desktop/main.dart';
+import 'package:duma_desktop/screens/sections/money.dart';
 import 'package:duma_desktop/widgets/forms.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -329,5 +330,22 @@ void main() {
     expect(find.text('MWK 11,300'), findsNWidgets(2));
     expect(find.text('MWK 300 less than the orders came to'), findsOneWidget);
     expect(find.text('24 Dec 2026'), findsWidgets);
+  });
+
+  testWidgets('a report is up to today when the app stays open for days',
+      (tester) async {
+    addTearDown(() => clockNow = DateTime.now);
+    clockNow = () => DateTime(2026, 3, 10, 18);
+    final api = await open(tester, page: 'Payments', const {});
+    String asked() => api.sent.last.$1.split('?').last;
+    expect(asked(), 'from=2026-02-09&to=2026-03-10');
+
+    clockNow = () => DateTime(2026, 3, 11, 8);
+    await tap(tester, tab('7 days'));
+    expect(asked(), 'from=2026-03-05&to=2026-03-11');
+
+    // Choosing the days starts from the ones on screen.
+    await tap(tester, tab('Other days'));
+    expect(asked(), 'from=2026-03-05&to=2026-03-11');
   });
 }
