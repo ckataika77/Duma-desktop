@@ -11,6 +11,46 @@ import '../../widgets/skeleton.dart';
 import 'institutions.dart';
 
 /// What is on DumaBuy, and what is waiting for an administrator.
+/// Riders and deliveries that wait for a person.
+class _DeliveryFigures extends StatelessWidget {
+  const _DeliveryFigures(this.onNavigate);
+  final ValueChanged<String> onNavigate;
+
+  @override
+  Widget build(BuildContext context) {
+    final session = SessionScope.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const PartHeading('Deliveries that need you'),
+        ApiView(
+          skeleton: const [SkeletonFigures(4)],
+          load: () => Future.wait([
+            session.count('admin/riders?status=pending'),
+            session.count('admin/deliveries?state=active'),
+            session.count('admin/delivery-alerts'),
+            session.count('admin/rider-cases?status=open'),
+            session.count('admin/rider-cases?status=proposed'),
+          ]),
+          builder: (context, counts, _) {
+            final [riders, active, alerts, open, proposed] = counts;
+            return Figures([
+              Figure('New riders', '$riders', 'to review',
+                  () => onNavigate('Riders')),
+              Figure('Deliveries', '$active', 'under way',
+                  () => onNavigate('Deliveries')),
+              Figure('Delivery alerts', '$alerts', 'still open',
+                  () => onNavigate('Delivery alerts')),
+              Figure('Rider cases', '${open + proposed}',
+                  'to decide or approve', () => onNavigate('Rider cases')),
+            ]);
+          },
+        ),
+      ],
+    );
+  }
+}
+
 class OperationsOverview extends StatelessWidget {
   const OperationsOverview({super.key, required this.onNavigate});
   final ValueChanged<String> onNavigate;
@@ -63,6 +103,8 @@ class OperationsOverview extends StatelessWidget {
               Figure('Unmatched money', '$unmatched', 'to settle',
                   () => onNavigate('Unmatched money')),
             ]),
+            const SizedBox(height: 28),
+            _DeliveryFigures(onNavigate),
           ],
         );
       },

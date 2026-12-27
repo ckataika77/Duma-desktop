@@ -255,7 +255,7 @@ Future<T> strongly<T>(BuildContext context, Future<T> Function() request) async 
     final confirmed = await askFor(context,
         title: 'Confirm it’s you',
         text:
-            'Decisions about money need your password and a code from your authenticator app. This lasts 10 minutes. If you haven’t set the app up yet, do that under Administrators.',
+            'This needs your password and a code from your authenticator app. It lasts 10 minutes. If you haven’t set the app up yet, do that under Administrators.',
         action: 'Confirm',
         fields: const [
           Ask.password('current_password', 'Your password'),

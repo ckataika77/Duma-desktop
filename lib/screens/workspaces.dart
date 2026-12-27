@@ -108,11 +108,6 @@ const sections = <Workspace, List<(String, List<Section>)>>{
               'Customers aren’t available yet',
               'Customer accounts will show here once DumaBuy can list them.'
             )),
-        Section(LucideIcons.bike, 'Riders', 'Who delivers for DumaBuy',
-            soon: (
-              'Riders aren’t available yet',
-              'Riders will show here once DumaBuy can manage them.'
-            )),
         Section(LucideIcons.chefHat, 'Catering partners', 'Caterers on DumaBuy',
             soon: (
               'Catering partners aren’t available yet',
@@ -123,6 +118,23 @@ const sections = <Workspace, List<(String, List<Section>)>>{
               'Suppliers aren’t available yet',
               'Suppliers will show here once DumaBuy can manage them.'
             )),
+      ]
+    ),
+    (
+      'Delivery',
+      [
+        Section(LucideIcons.bike, 'Riders',
+            'Who wants to deliver for DumaBuy, and who does'),
+        Section(LucideIcons.route, 'Deliveries',
+            'Orders riders took, under way and past'),
+        Section(LucideIcons.siren, 'Delivery alerts',
+            'What deliveries need a person for'),
+        Section(LucideIcons.activity, 'Rider activity',
+            'Who is online, and how their week went'),
+        Section(LucideIcons.scale, 'Rider cases',
+            'Pay and cash that people must decide about'),
+        Section(LucideIcons.banknote, 'Rider pay',
+            'What riders earn for a delivery'),
       ]
     ),
     (

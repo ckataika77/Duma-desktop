@@ -91,6 +91,8 @@ void main() {
     final nav = find.byKey(ValueKey('nav-$page'));
     await tester.scrollUntilVisible(nav, 100,
         scrollable: find.byType(Scrollable).first);
+    await tester.ensureVisible(nav);
+    await tester.pumpAndSettle();
     await tester.tap(nav);
     await tester.pumpAndSettle();
     return api;

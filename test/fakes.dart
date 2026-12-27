@@ -50,6 +50,15 @@ class FakeApi extends Api {
     'phone': null,
   };
 
+  /// What the API says of an order no DumaBuy rider was asked for.
+  static const noRider = {
+    'status': 'not_requested',
+    'requested_at': null,
+    'closed_at': null,
+    'rider': null,
+    'earlier_offers': <Object>[],
+  };
+
   final Map<String, Object> replies;
   final sent = <(String, Map<String, dynamic>?, String?)>[];
 
@@ -57,6 +66,11 @@ class FakeApi extends Api {
   Future<Map<String, dynamic>> send(String method, String path,
       {Map<String, dynamic>? body, String? token}) async {
     sent.add(('$method $path', body, token));
+    if (method == 'GET' &&
+        path.endsWith('/delivery') &&
+        !replies.containsKey('GET $path')) {
+      return {'data': noRider};
+    }
     // A list or report no test cares about is empty.
     final reply = replies['$method $path'] ??
         (method == 'GET'

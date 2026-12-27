@@ -249,6 +249,123 @@ void main() {
         greaterThan(reads));
   });
 
+  Json carried(String status, String job, {Json more = const {}}) => {
+        'data': {
+          'status': status,
+          'requested_at': '2026-12-27T08:00:57Z',
+          'closed_at': null,
+          'rider': {
+            'reference': 'JOB1',
+            'status': job,
+            'display_name': 'Chikondi',
+            'vehicle': {'type': 'motorcycle', 'registration': 'LL 4521'},
+            'phone': '+265998225456',
+            'pickup_code': null,
+            'position': null,
+            'distance_m': 113,
+            'accepted_at': '2026-12-27T08:01:00Z',
+            'arrived_at_restaurant_at': null,
+            'picked_up_at': null,
+            'arrived_at_customer_at': null,
+            'failure': null,
+            ...more,
+          },
+          'earlier_offers': [
+            {'reference': 'JOB0', 'status': 'declined'},
+          ],
+        },
+      };
+
+  testWidgets('a restaurant finds a rider and reads out the pickup code',
+      (tester) async {
+    final api = await open(tester, {
+      'GET $_openQuery': data([order('CCC', 'ready')]),
+      'GET $_path/REFCCC': {'data': order('CCC', 'ready')},
+      'POST $_path/REFCCC/rider-search': <String, dynamic>{},
+      'POST $_path/REFCCC/delivery/unassign': <String, dynamic>{},
+      'POST $_path/REFCCC/hand-over': const ApiException(
+          422, 'A Duma rider has this order.',
+          code: 'override_reason_required'),
+    });
+    await tap(tester, tab('Ready'));
+    await tap(tester, find.text('CCC · Thoko'));
+    api.replies['GET $_path/REFCCC/delivery'] = carried(
+        'rider_assigned', 'to_restaurant',
+        more: {'pickup_code': '1749'});
+    await tap(tester, find.text('Find a rider'));
+    expect(find.text('Looking for a rider'), findsOneWidget);
+    expect(find.text('1749'), findsOneWidget);
+    expect(find.text('Chikondi is coming to collect it'), findsOneWidget);
+    expect(find.text('Motorbike, LL 4521'), findsOneWidget);
+    expect(find.text('1 declined'), findsOneWidget);
+    expect(find.text('Send out'), findsNothing);
+
+    await tap(tester, find.text('Take it from the rider'));
+    await tester.enterText(find.byType(TextFormField).last, 'Too slow');
+    await tap(tester, find.widgetWithText(FormSubmit, 'Take it away'));
+    expect(sent(api, 'POST $_path/REFCCC/delivery/unassign'),
+        {'reason': 'Too slow'});
+
+    // Doing the rider's step takes a reason, and never asks for their cash.
+    await tap(tester, find.text('Send out without the code'));
+    expect(find.text('A DumaBuy rider has this order'), findsOneWidget);
+    api.replies['POST $_path/REFCCC/hand-over'] = {
+      'data': order('CCC', 'picked_up'),
+    };
+    await tester.enterText(find.byType(TextFormField).last, 'Phone broke');
+    await tap(tester, find.widgetWithText(FormSubmit, 'Do it myself'));
+    expect(sent(api, 'POST $_path/REFCCC/hand-over'),
+        {'reason': 'Phone broke'});
+    expect(find.text('Cash received'), findsNothing);
+  });
+
+  testWidgets('food that comes back ends the order as the rider said',
+      (tester) async {
+    const back = 'POST $_path/REFEEE/delivery/confirm-return';
+    final api = await open(tester, {
+      'GET $_outQuery': data([order('EEE', 'picked_up')]),
+      'GET $_path/REFEEE': {'data': order('EEE', 'picked_up')},
+      'GET $_path/REFEEE/delivery': carried('returning', 'returning', more: {
+        'failure': {
+          'code': 'customer_refused',
+          'note': 'Changed their mind',
+          'reported_at': '2026-12-27T08:01:33Z',
+          'answer_by': '2026-12-27T08:31:33Z',
+        },
+      }),
+      back: <String, dynamic>{},
+      'POST $_path/REFEEE/delivery/waive-return': <String, dynamic>{},
+    });
+    await tap(tester, tab('On the way'));
+    await tap(tester, find.text('EEE · Thoko'));
+    expect(find.textContaining('“Changed their mind”'), findsOneWidget);
+    // It can't be delivered any more.
+    expect(find.text('Delivered'), findsNothing);
+    expect(find.text('Delivered, without the code'), findsNothing);
+
+    await tap(tester, find.text('The food is back'));
+    await tap(tester, find.widgetWithText(FormSubmit, 'It’s back'));
+    expect(sent(api, back), <String, dynamic>{});
+
+    await tap(tester, find.text('It doesn’t come back'));
+    await tester.enterText(find.byType(TextFormField).last, 'It was spilled');
+    await tap(tester, find.widgetWithText(FormSubmit, 'End it'));
+    expect(sent(api, 'POST $_path/REFEEE/delivery/waive-return'),
+        {'reason': 'It was spilled'});
+  });
+
+  testWidgets('the kitchen sees the rider but can’t send for one',
+      (tester) async {
+    await open(tester, {
+      'GET $_openQuery': data([order('BBB', 'preparing', prices: false)]),
+      'GET $_path/REFBBB': {'data': order('BBB', 'preparing', prices: false)},
+    }, role: 'kitchen');
+    await tap(tester, tab('Kitchen'));
+    await tap(tester, find.text('BBB · Thoko'));
+    expect(find.text('DumaBuy rider'), findsOneWidget);
+    expect(find.text('Find a rider'), findsNothing);
+  });
+
   testWidgets('past orders come the latest first', (tester) async {
     const past =
         '$_path?status[]=delivered&status[]=picked_up&status[]=delivery_failed&status[]=rejected&status[]=cancelled&per_page=25';

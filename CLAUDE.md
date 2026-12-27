@@ -20,7 +20,7 @@ anything people see; `duma` and `swivt` stay in code. Customers order on the web
   `ApiForm` already offer the latest version, so use them for new forms.
 - An entry in `errors` isn't always text. `ApiException` falls back to `message`.
 - Changes are never retried by themselves.
-- Decisions about money need the administrator's password and a code from their
+- Decisions about money and riders' rights need the administrator's password and a code from their
   authenticator app, which then count for ten minutes. `strongly` (`ask.dart`)
   asks for them.
 - The local payment provider is a pretend one that never answers by itself, so a
@@ -44,7 +44,7 @@ anything people see; `duma` and `swivt` stay in code. Customers order on the web
 
 ## Waiting for the API
 
-- Payouts, riders, reviews, reports, promotions and catering have no endpoints.
+- Payouts (riders' too), reviews, reports, promotions and catering have no endpoints.
 - Nothing is pushed, so order screens ask again on a timer.
 - A restaurant's order list can't be filtered by delivery or pickup, or sorted
   newest first, and there is no list of orders across all restaurants.

@@ -347,8 +347,8 @@ class Tabs extends StatelessWidget {
             color: SwivtColors.raised,
             borderRadius: BorderRadius.circular(SwivtRadius.control),
           ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
+          // Goes on below in a narrow window.
+          child: Wrap(
             children: [
               for (final label in labels)
                 Semantics(

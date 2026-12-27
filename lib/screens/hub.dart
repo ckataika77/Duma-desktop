@@ -13,6 +13,7 @@ import '../widgets/live.dart';
 import '../widgets/skeleton.dart';
 import 'sections/administrators.dart';
 import 'sections/branches_page.dart';
+import 'sections/deliveries.dart';
 import 'sections/institutions.dart';
 import 'sections/menu_page.dart';
 import 'sections/money.dart';
@@ -22,6 +23,8 @@ import 'sections/overview_page.dart';
 import 'sections/payments_admin.dart';
 import 'sections/restaurants_page.dart';
 import 'sections/review.dart';
+import 'sections/rider_money.dart';
+import 'sections/riders.dart';
 import 'sections/settings_page.dart';
 import 'sections/team_page.dart';
 import 'sections/work.dart';
@@ -148,6 +151,12 @@ class _HubState extends State<Hub> {
         'Institutions' => const OperationsInstitutions(),
         'Delivery limits' => const DeliveryLimits(),
         'Lists' => const ReferenceLists(),
+        'Riders' => const OperationsRiders(),
+        'Deliveries' => const OperationsDeliveries(),
+        'Delivery alerts' => const DeliveryAlerts(),
+        'Rider activity' => const RiderActivity(),
+        'Rider cases' => const RiderCases(),
+        'Rider pay' => const RiderPay(),
         'Alerts' => const PaymentAlerts(),
         'Payments' => const OperationsPayments(),
         'Refunds' => const OperationsRefunds(),

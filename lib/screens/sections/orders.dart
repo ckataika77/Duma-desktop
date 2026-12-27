@@ -10,6 +10,7 @@ import '../../widgets/forms.dart';
 import '../../widgets/lists.dart';
 import '../../widgets/live.dart';
 import '../../widgets/skeleton.dart';
+import 'order_rider.dart';
 
 /// How often open orders are read again. The API can't tell us about new ones.
 const ordersEvery = Duration(seconds: 15);
@@ -100,17 +101,43 @@ int _items(Json o) => (o['lines'] as List)
       _ => null,
     };
 
-/// Moves the order on. When that finishes a cash order, asks for the cash.
+/// Moves the order on. When that finishes a cash order, asks for the cash. When
+/// a DumaBuy rider has the order, asks why the restaurant does their step.
 Future<void> _moveOn(BuildContext context, MyRestaurant restaurant,
     String path, Json order, (String, String, String) next) async {
   final session = SessionScope.read(context);
+  final messenger = ScaffoldMessenger.of(context);
   Json? changed;
+  var riders = false;
   final (_, step, done) = next;
-  await act(context, () async {
-    final reply =
-        await session.call('POST', '$path/${order['reference']}/$step');
+  Future<void> send([String? why]) async {
+    final reply = await session.call('POST',
+        '$path/${order['reference']}/$step', why == null ? null : {'reason': why});
     changed = reply['data'] as Json?;
-  }, done: done);
+  }
+
+  await act(context, () async {
+    try {
+      await send();
+      showToast(messenger, done);
+    } on ApiException catch (e) {
+      if (e.code != 'override_reason_required') rethrow;
+      riders = true;
+    }
+  });
+  if (riders) {
+    if (!context.mounted) return;
+    await askWhy(context,
+        title: 'A DumaBuy rider has this order',
+        text:
+            'The rider records this step, with a code as proof. If you do it yourself, say why. DumaBuy sees how often that happens.',
+        action: 'Do it myself',
+        done: done,
+        max: 500,
+        request: send);
+    // The cash, if any, is with the rider.
+    return;
+  }
   final now = changed;
   if (now == null || !context.mounted) return;
   if (_completed(now) &&
@@ -405,13 +432,20 @@ class _OrderDetail extends StatelessWidget {
   final String reference;
   final VoidCallback onBack;
 
-  Future<(Json, List<Json>?)> _load(Session session) async {
+  Future<(Json, List<Json>?, Json?)> _load(Session session) async {
     final o = await session.one('$path/$reference');
     final cash = o['payment_method'] == 'cash' && _completed(o);
-    return (
-      o,
-      cash ? await session.list('$path/$reference/cash-collections') : null,
-    );
+    final ridden = _delivery(o) &&
+        !const ['pending', 'rejected', 'cancelled'].contains(o['status']);
+    final (records, delivery) = await (
+      cash
+          ? session.list('$path/$reference/cash-collections')
+          : Future<List<Json>?>.value(),
+      ridden
+          ? session.one('$path/$reference/delivery')
+          : Future<Json?>.value(),
+    ).wait;
+    return (o, records, delivery);
   }
 
   @override
@@ -429,9 +463,13 @@ class _OrderDetail extends StatelessWidget {
       ],
       load: () => _load(session),
       builder: (context, data, reload) {
-        final (o, cash) = data;
+        final (o, cash, delivery) = data;
         final next = _next(o, r);
         final status = o['status'];
+        final riders = riderHasIt(delivery);
+        final comesBack = riderComesBack(delivery);
+        final riderStep =
+            riders && (status == 'ready' || status == 'picked_up');
 
         Future<void> because(String step,
             {required String title,
@@ -467,11 +505,14 @@ class _OrderDetail extends StatelessWidget {
                     optional: true, when: (a) => a['failure_code'] != 'other'),
                 Ask('other_note', 'Say what happened',
                     when: (a) => a['failure_code'] == 'other'),
+                if (riders && !comesBack)
+                  const Ask('reason', 'Why you say it, and not the rider'),
               ],
               request: (a) =>
                   session.call('POST', '$path/$reference/delivery-failed', {
                     'failure_code': a['failure_code'],
                     'note': a['note'] ?? a['other_note'],
+                    'reason': ?a['reason'],
                   }));
           await reload();
         }
@@ -483,10 +524,18 @@ class _OrderDetail extends StatelessWidget {
         final left = Parts([
           _Lines(o),
           if (cash != null)
-            _Cash(r, path, o, cash, reload),
+            _Cash(r, path, o, cash, reload,
+                byRider: delivery?['status'] == 'delivered'),
           _Timeline(o),
         ]);
         final right = Parts([
+          if (delivery != null)
+            OrderRider(
+                restaurant: r,
+                path: '$path/$reference',
+                order: o,
+                delivery: delivery,
+                reload: reload),
           Facts({
             'Customer': (contact['name'] ?? contact['display_name'])
                 as String?,
@@ -531,7 +580,16 @@ class _OrderDetail extends StatelessWidget {
               const SizedBox(height: 16),
             ],
             Buttons([
-              if (next != null)
+              if (next != null && riderStep && !comesBack)
+                OutlineAction(
+                    label: status == 'ready'
+                        ? 'Send out without the code'
+                        : 'Delivered, without the code',
+                    onTap: () async {
+                      await _moveOn(context, r, path, o, next);
+                      await reload();
+                    })
+              else if (next != null && !riderStep)
                 PrimaryAction(
                     label: next.$1,
                     icon: LucideIcons.check,
@@ -637,12 +695,16 @@ class _Lines extends StatelessWidget {
 
 class _Cash extends StatelessWidget {
   const _Cash(
-      this.restaurant, this.path, this.order, this.records, this.reload);
+      this.restaurant, this.path, this.order, this.records, this.reload,
+      {required this.byRider});
   final MyRestaurant restaurant;
   final String path;
   final Json order;
   final List<Json> records;
   final Future<void> Function() reload;
+
+  /// A DumaBuy rider took the cash, and brings it.
+  final bool byRider;
 
   @override
   Widget build(BuildContext context) {
@@ -661,7 +723,11 @@ class _Cash extends StatelessWidget {
                   await reload();
                 }),
         ]),
-        RowsPanel(empty: 'The cash hasn’t been recorded yet.', rows: [
+        RowsPanel(
+            empty: byRider
+                ? 'The rider still has the cash. Record it when they hand it over.'
+                : 'The cash hasn’t been recorded yet.',
+            rows: [
           for (final c in records)
             NoteRow(
               moneyText(c['amount_minor'] as int),
