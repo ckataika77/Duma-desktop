@@ -319,6 +319,32 @@ void main() {
     expect(find.text('Cash received'), findsNothing);
   });
 
+  for (final (status, tabName, advice) in const [
+    ('ready', 'Ready', 'Use Send out to deliver it yourself'),
+    (
+      'preparing',
+      'Kitchen',
+      'Once it’s ready, use Send out to deliver it yourself'
+    ),
+  ]) {
+    testWidgets('without rider pay, a $status order says what to do instead',
+        (tester) async {
+      await open(tester, {
+        'GET $_openQuery': data([order('CCC', status)]),
+        'GET $_path/REFCCC': {'data': order('CCC', status)},
+        'POST $_path/REFCCC/rider-search': const ApiException(
+            409, 'Rider pay is not set for this currency.',
+            code: 'rider_pay_not_configured'),
+      });
+      await tap(tester, tab(tabName));
+      await tap(tester, find.text('CCC · Thoko'));
+      await tap(tester, find.text('Find a rider'));
+      expect(find.text('DumaBuy riders aren’t available yet. $advice'),
+          findsOneWidget);
+      expect(find.textContaining('currency'), findsNothing);
+    });
+  }
+
   testWidgets('food that comes back ends the order as the rider said',
       (tester) async {
     const back = 'POST $_path/REFEEE/delivery/confirm-return';

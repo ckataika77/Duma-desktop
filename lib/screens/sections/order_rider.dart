@@ -115,6 +115,22 @@ class OrderRider extends StatelessWidget {
       await reload();
     }
 
+    Future<void> search() async {
+      await act(context, () async {
+        try {
+          await session.call('POST', '$path/rider-search');
+        } on ApiException catch (e) {
+          if (e.code != 'rider_pay_not_configured') rethrow;
+          // Only DumaBuy can set the pay, so say what the restaurant can do.
+          throw ApiException(
+              e.status,
+              'DumaBuy riders aren’t available yet. ${order['status'] == 'ready' ? 'Use' : 'Once it’s ready, use'} Send out to deliver it yourself',
+              code: e.code);
+        }
+      }, done: 'Looking for a rider');
+      await reload();
+    }
+
     Future<void> because(String name,
         {required String title,
         required String text,
@@ -194,7 +210,7 @@ class OrderRider extends StatelessWidget {
                     ? 'Find a rider'
                     : 'Look again',
                 icon: LucideIcons.bike,
-                onTap: () => step('rider-search', 'Looking for a rider')),
+                onTap: search),
         ]),
         if (rider?['pickup_code'] case final String code) ...[
           _PickupCode(code, rider!['display_name'] as String),
