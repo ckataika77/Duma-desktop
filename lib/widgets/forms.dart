@@ -127,7 +127,7 @@ String? _required(String? v) =>
     (v == null || v.trim().isEmpty) ? 'Please fill in this field' : null;
 
 /// Labelled text input. Required unless [optional].
-class SwivtInput extends StatelessWidget {
+class SwivtInput extends StatefulWidget {
   const SwivtInput({
     super.key,
     required this.label,
@@ -158,7 +158,7 @@ class SwivtInput extends StatelessWidget {
   final ValueChanged<String>? onChanged;
   final bool numeric;
 
-  /// Hides what is typed, for passwords.
+  /// Hides what is typed, for passwords, until its eye is pressed.
   final bool obscure;
   final bool autofocus;
   final Widget? suffix;
@@ -166,29 +166,48 @@ class SwivtInput extends StatelessWidget {
   final List<TextInputFormatter>? formatters;
 
   @override
+  State<SwivtInput> createState() => _SwivtInputState();
+}
+
+class _SwivtInputState extends State<SwivtInput> {
+  bool _shown = false;
+
+  @override
   Widget build(BuildContext context) {
     return _Labelled(
-      label: label,
+      label: widget.label,
       child: TextFormField(
-        controller: controller,
-        initialValue: controller == null ? initialValue : null,
-        minLines: maxLines > 1 ? 4 : 1,
-        maxLines: maxLines,
-        keyboardType: numeric ? TextInputType.number : keyboardType,
-        inputFormatters:
-            numeric ? [FilteringTextInputFormatter.digitsOnly] : formatters,
+        controller: widget.controller,
+        initialValue: widget.controller == null ? widget.initialValue : null,
+        minLines: widget.maxLines > 1 ? 4 : 1,
+        maxLines: widget.maxLines,
+        keyboardType:
+            widget.numeric ? TextInputType.number : widget.keyboardType,
+        inputFormatters: widget.numeric
+            ? [FilteringTextInputFormatter.digitsOnly]
+            : widget.formatters,
         style: sans(14),
-        decoration: _decoration(hint: hint, suffix: suffix),
-        obscureText: obscure,
-        autofocus: autofocus,
-        onFieldSubmitted: onSubmitted,
-        onChanged: onChanged,
+        decoration: _decoration(
+          hint: widget.hint,
+          suffix: widget.obscure
+              ? IconButton(
+                  tooltip: _shown ? 'Hide password' : 'Show password',
+                  onPressed: () => setState(() => _shown = !_shown),
+                  icon: Icon(_shown ? LucideIcons.eyeOff : LucideIcons.eye,
+                      size: 16, color: SwivtColors.text3),
+                )
+              : widget.suffix,
+        ),
+        obscureText: widget.obscure && !_shown,
+        autofocus: widget.autofocus,
+        onFieldSubmitted: widget.onSubmitted,
+        onChanged: widget.onChanged,
         validator: (v) {
-          if (!optional) {
+          if (!widget.optional) {
             final r = _required(v);
             if (r != null) return r;
           }
-          return validator?.call(v);
+          return widget.validator?.call(v);
         },
       ),
     );

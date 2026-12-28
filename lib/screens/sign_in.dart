@@ -30,7 +30,6 @@ class _SignInScreenState extends State<SignInScreen> {
   Json? _made;
   _Step _step = _Step.signIn;
   bool _busy = false;
-  bool _showPassword = false;
   String? _error;
   String? _notice;
 
@@ -48,7 +47,6 @@ class _SignInScreenState extends State<SignInScreen> {
         _step = step;
         _error = null;
         _notice = notice;
-        _showPassword = false;
       });
 
   Future<void> _submit() async {
@@ -109,18 +107,13 @@ class _SignInScreenState extends State<SignInScreen> {
   Widget _passwordField(String label, TextEditingController controller,
           {String? Function(String?)? validator}) =>
       SwivtInput(
-        key: ValueKey(label),
+        // A new step starts with its passwords hidden.
+        key: ValueKey((_step, label)),
         label: label,
         controller: controller,
-        obscure: !_showPassword,
+        obscure: true,
         validator: validator,
         onSubmitted: (_) => _submit(),
-        suffix: IconButton(
-          tooltip: _showPassword ? 'Hide password' : 'Show password',
-          onPressed: () => setState(() => _showPassword = !_showPassword),
-          icon: Icon(_showPassword ? LucideIcons.eyeOff : LucideIcons.eye,
-              size: 16, color: SwivtColors.text3),
-        ),
       );
 
   @override

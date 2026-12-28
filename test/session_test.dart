@@ -64,6 +64,34 @@ void main() {
     expect(api.sent.last.$3, 'token-1');
   });
 
+  testWidgets('each password can be shown and hidden', (tester) async {
+    await tester.pumpWidget(const MaterialApp(
+      home: Scaffold(
+        body: Column(children: [
+          SwivtInput(label: 'Name'),
+          SwivtInput(label: 'New password', obscure: true),
+          SwivtInput(label: 'New password again', obscure: true),
+        ]),
+      ),
+    ));
+    List<bool> hidden() => [
+          for (final f in tester.widgetList<EditableText>(
+              find.byType(EditableText)))
+            f.obscureText,
+        ];
+    expect(hidden(), [false, true, true]);
+
+    await tester.enterText(field('New password'), 'secret123');
+    await tester.tap(find.byTooltip('Show password').first);
+    await tester.pumpAndSettle();
+    expect(hidden(), [false, false, true]);
+    expect(find.text('secret123'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Hide password'));
+    await tester.pumpAndSettle();
+    expect(hidden(), [false, true, true]);
+  });
+
   testWidgets('a refused sign-in says why and keeps the form', (tester) async {
     final api = FakeApi({
       'POST auth/login': const ApiException(422, 'These details do not match.'),
