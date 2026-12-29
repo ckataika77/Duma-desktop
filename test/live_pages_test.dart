@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:duma_desktop/data/api.dart';
 import 'package:duma_desktop/data/session.dart';
 import 'package:duma_desktop/main.dart';
@@ -163,6 +165,81 @@ void main() {
     await tap(tester, find.byKey(const ValueKey('nav-Menu')));
     expect(find.text('Add item'), findsNothing);
     expect(tester.takeException(), isNull);
+  });
+
+  group('a new menu item', () {
+    const menu = 'restaurants/1/menu';
+    final before = pickFile;
+    tearDown(() => pickFile = before);
+
+    Future<FakeApi> add(WidgetTester tester, UploadFile? photo,
+        {Object? answer}) async {
+      final (api, _) = await open(tester, 'Menu', replies: {
+        'GET $menu/categories': {
+          'data': [
+            {'id': 3, 'name': 'Mains'}
+          ],
+        },
+        'POST $menu/items': {
+          'data': {'id': 9, 'version': 1},
+        },
+        'POST $menu/items/9/image':
+            answer ?? {'data': {'id': 9, 'version': 2}},
+        'GET $menu/items/9': const ApiException(404, 'Not here'),
+      });
+      pickFile = (_) async => photo;
+      await tap(tester, find.text('Add item'));
+      await tester.enterText(field('Name'), 'Chambo');
+      await tester.enterText(field('Price (MWK)'), '9800');
+      if (photo != null) await tap(tester, find.text('Choose'));
+      return api;
+    }
+
+    Iterable<String> posts(FakeApi api) =>
+        api.sent.map((s) => s.$1).where((s) => s.startsWith('POST $menu'));
+    final submit = find.widgetWithText(FormSubmit, 'Add item');
+    final photo = UploadFile('chambo.jpg', Uint8List(10));
+
+    testWidgets('is sent, and then its photo', (tester) async {
+      final api = await add(tester, photo);
+      expect(find.text('chambo.jpg'), findsOneWidget);
+      await tap(tester, submit);
+      expect(posts(api), ['POST $menu/items', 'POST $menu/items/9/image']);
+      expect(
+          api.sent.firstWhere((s) => s.$1.endsWith('/9/image')).$2,
+          {'version': '1', 'image': 'chambo.jpg'});
+      expect(submit, findsNothing);
+    });
+
+    testWidgets('needs no photo', (tester) async {
+      final api = await add(tester, null);
+      await tap(tester, submit);
+      expect(posts(api), ['POST $menu/items']);
+      expect(submit, findsNothing);
+    });
+
+    testWidgets('stays when its photo is refused', (tester) async {
+      final api = await add(tester, photo,
+          answer: const ApiException(422, 'The photo is too small.'));
+      await tester.tap(submit);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(
+          find.text(
+              'The item was added, but not its photo. The photo is too small.'),
+          findsOneWidget);
+      expect(submit, findsNothing);
+      expect(posts(api).where((s) => s.endsWith('items')), hasLength(1));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('can’t have a photo over 5 MB', (tester) async {
+      await add(
+          tester, UploadFile('big.jpg', Uint8List(5 * 1024 * 1024 + 1)));
+      expect(find.text('That photo is over 5 MB. Pick a smaller one'),
+          findsOneWidget);
+      expect(find.text('big.jpg'), findsNothing);
+    });
   });
 
   testWidgets('switching restaurant reloads the page and is remembered',

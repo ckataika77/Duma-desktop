@@ -220,7 +220,10 @@ class PricedList extends StatelessWidget {
       );
 }
 
-/// Creates a draft item. Closes with its id.
+const _photoRules = 'JPG, PNG or WebP, at least 400 × 300, up to 5 MB';
+const _photoBytes = 5 * 1024 * 1024;
+
+/// Creates a draft item, with a photo if one was picked. Closes with its id.
 class NewItemForm extends StatefulWidget {
   const NewItemForm(this.path, this.categories, {super.key});
   final String path;
@@ -234,12 +237,39 @@ class _NewItemFormState extends State<NewItemForm> with ApiForm {
   final _name = TextEditingController();
   final _price = TextEditingController();
   late String _category = widget.categories.first['name'] as String;
+  UploadFile? _photo;
 
   @override
   void dispose() {
     _name.dispose();
     _price.dispose();
     super.dispose();
+  }
+
+  Future<void> _pick() async {
+    if (busy) return;
+    final file = await pickFile(imageExtensions);
+    if (file == null || !mounted) return;
+    final fits = file.bytes.length <= _photoBytes;
+    setState(() {
+      error = fits ? null : 'That photo is over 5 MB. Pick a smaller one';
+      if (fits) _photo = file;
+    });
+  }
+
+  /// The API takes a photo only for an item that exists. When it refuses the
+  /// photo the item stays, and its page opens to try another.
+  Future<void> _sendPhoto(
+      Session session, ScaffoldMessengerState messenger, Json item) async {
+    final photo = _photo;
+    if (photo == null) return;
+    try {
+      await session.upload('${widget.path}/items/${item['id']}/image', 'image',
+          photo, {'version': '${item['version']}'});
+    } catch (e) {
+      showToast(messenger,
+          'The item was added, but not its photo. ${apiErrorText(e)}');
+    }
   }
 
   @override
@@ -259,17 +289,24 @@ class _NewItemFormState extends State<NewItemForm> with ApiForm {
           ),
           MoneyInput(
               label: 'Price (MWK)', controller: _price, allowZero: false),
+          _PhotoField(
+            photo: _photo,
+            onPick: _pick,
+            onRemove: () => setState(() => _photo = null),
+          ),
           const FormIntro(
-              'It starts as a draft. You can add a photo, sizes and extras before putting it on the menu.'),
+              'It starts as a draft. You can add sizes and extras before putting it on the menu.'),
           if (error != null) InlineError(error!),
           FormSubmit(
             label: 'Add item',
             busy: busy,
             onPressed: () {
               int? id;
+              final session = SessionScope.read(context);
+              final messenger = ScaffoldMessenger.of(context);
               send(() async {
-                final reply = await SessionScope.read(context)
-                    .call('POST', '${widget.path}/items', {
+                final reply =
+                    await session.call('POST', '${widget.path}/items', {
                   'name': _name.text.trim(),
                   'category_id': widget.categories
                       .firstWhere((c) => c['name'] == _category)['id'],
@@ -281,12 +318,69 @@ class _NewItemFormState extends State<NewItemForm> with ApiForm {
                     },
                   ],
                 });
-                id = (reply['data'] as Json)['id'] as int;
+                final item = reply['data'] as Json;
+                id = item['id'] as int;
+                await _sendPhoto(session, messenger, item);
               }, then: () => Navigator.of(context).pop(id));
             },
           ),
         ],
       );
+}
+
+/// Picks a photo that is sent later, and shows it meanwhile.
+class _PhotoField extends StatelessWidget {
+  const _PhotoField(
+      {required this.photo, required this.onPick, required this.onRemove});
+  final UploadFile? photo;
+  final VoidCallback onPick;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final photo = this.photo;
+    const empty = Icon(LucideIcons.image, size: 18, color: SwivtColors.text3);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Photo (optional)',
+            style: sans(13, weight: FontWeight.w500, color: SwivtColors.text2)),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(SwivtRadius.control),
+              child: Container(
+                width: 64,
+                height: 64,
+                color: SwivtColors.raised,
+                child: photo == null
+                    ? empty
+                    : Image.memory(photo.bytes,
+                        fit: BoxFit.cover,
+                        cacheWidth: 256,
+                        errorBuilder: (_, _, _) => empty),
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Text(photo?.name ?? _photoRules,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: sans(13, color: SwivtColors.text3, height: 1.4)),
+            ),
+            const SizedBox(width: 12),
+            OutlineAction(
+                label: photo == null ? 'Choose' : 'Change', onTap: onPick),
+            if (photo != null) ...[
+              const SizedBox(width: 6),
+              IconAction(LucideIcons.x, 'Remove the photo', onRemove),
+            ],
+          ],
+        ),
+      ],
+    );
+  }
 }
 
 /// Everything about one item. Each part saves on its own.
@@ -407,7 +501,7 @@ class _MenuItemEditorState extends State<MenuItemEditor> {
             leading: MenuPhoto(path: path, item: item, size: 72),
             title: 'Photo',
             subtitle: item['image'] == null
-                ? 'None yet. JPG, PNG or WebP, at least 400 × 300, up to 5 MB'
+                ? 'None yet. $_photoRules'
                 : '',
             trailing: [
               if (canEdit) ...[

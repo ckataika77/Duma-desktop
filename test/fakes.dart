@@ -91,6 +91,13 @@ class FakeApi extends Api {
     if (reply is Map) return reply.cast<String, dynamic>();
     throw reply;
   }
+
+  /// Answered and remembered like the rest, with the fields as the body.
+  @override
+  Future<Map<String, dynamic>> upload(
+          String path, String field, UploadFile file,
+          {Map<String, String> fields = const {}, String? token}) =>
+      send('POST', path, body: {...fields, field: file.name}, token: token);
 }
 
 class MemoryStore implements SessionStore {
