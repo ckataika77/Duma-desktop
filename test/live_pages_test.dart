@@ -267,6 +267,31 @@ void main() {
     expect(mine.can(Can.orders), isFalse);
   });
 
+  test('a restaurant opens at its Blantyre branch until one is chosen',
+      () async {
+    Future<Session> at(List<Json> branches) async {
+      final session = Session(
+          api: FakeApi({
+            'GET restaurants/1/branches': {'data': branches},
+          }),
+          store: MemoryStore({'token': 'token-1'}));
+      await session.restore();
+      await session.refresh();
+      await session.loadBranches();
+      return session;
+    }
+
+    final blantyre = {...branch, 'id': 8, 'city': 'Blantyre'};
+    final session = await at([branch, blantyre]);
+    expect(session.branch!['id'], 8);
+    await session.chooseBranch(7);
+    expect(session.branch!['id'], 7);
+    // One that is off, or none at all, leaves the first that is open.
+    expect((await at([branch, {...blantyre, 'is_active': false}])).branch!['id'],
+        7);
+    expect((await at([branch])).branch!['id'], 7);
+  });
+
   testWidgets('the branch picked in the sidebar is used and remembered',
       (tester) async {
     final second = {...branch, 'id': 8, 'name': 'Old Town'};

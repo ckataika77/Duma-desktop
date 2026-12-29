@@ -236,14 +236,21 @@ class Session extends ChangeNotifier {
   /// The branch chosen last in each restaurant.
   Map<int, int> _branchIds = {};
 
+  /// Where a restaurant opens until a branch is chosen.
+  static const homeCity = 'blantyre';
+
   /// The branch being worked at: the one chosen last, or else the first that
-  /// is open to customers.
+  /// is open to customers, in [homeCity] if there is one.
   Json? get branch {
     final all = branches ?? const [];
+    final active = all.where((b) => b['is_active'] == true);
     return all
             .where((b) => b['id'] == _branchIds[restaurant?.id])
             .firstOrNull ??
-        all.where((b) => b['is_active'] == true).firstOrNull ??
+        active
+            .where((b) => '${b['city']}'.trim().toLowerCase() == homeCity)
+            .firstOrNull ??
+        active.firstOrNull ??
         all.firstOrNull;
   }
 
