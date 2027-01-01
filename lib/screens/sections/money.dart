@@ -150,17 +150,17 @@ class Total extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(label, style: sans(13, color: SwivtColors.text3)),
+            Text(label, style: sans(16, color: SwivtColors.text3)),
             const SizedBox(height: 10),
             FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
               child: Text(value,
-                  style: sans(24,
+                  style: sans(30,
                       weight: FontWeight.w500, height: 1.15, tabular: true)),
             ),
             const SizedBox(height: 10),
-            Text(note, style: sans(12, color: SwivtColors.text3)),
+            Text(note, style: sans(15, color: SwivtColors.text3)),
           ],
         ),
       );
@@ -192,7 +192,7 @@ class ReportTable extends StatelessWidget {
           flex: first ? 3 : 2,
           child: Text(text,
               textAlign: first ? TextAlign.left : TextAlign.right,
-              style: sans(13,
+              style: sans(16,
                   color: head ? SwivtColors.text3 : SwivtColors.ink,
                   tabular: true)),
         );

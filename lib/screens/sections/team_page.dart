@@ -142,6 +142,14 @@ class TeamPage extends StatelessWidget {
                         LucideIcons.trash2,
                         'Cancel this invitation',
                         () async {
+                          if (!await confirm(context,
+                              title: 'Cancel this invitation?',
+                              text: '${i['target']} can’t join with the code they were sent.',
+                              action: 'Cancel invitation',
+                              keep: 'Keep invitation')) {
+                            return;
+                          }
+                          if (!context.mounted) return;
                           if (await act(
                             context,
                             () => session.call(
@@ -261,7 +269,7 @@ class _AccessFormState extends State<_AccessForm> with ApiForm {
               Text(
                 'Branches',
                 style: sans(
-                  13,
+                  16,
                   weight: FontWeight.w500,
                   color: SwivtColors.text2,
                 ),
@@ -292,8 +300,20 @@ class _AccessFormState extends State<_AccessForm> with ApiForm {
             children: [
               OutlineAction(
                 label: suspended ? 'Let back in' : 'Suspend',
-                onTap: () =>
-                    _member('POST', suspended ? '/reinstate' : '/suspend'),
+                onTap: () async {
+                  if (!suspended &&
+                      !await confirm(
+                        context,
+                        title: 'Suspend ${member['user']['name']}?',
+                        text: 'They lose access until you let them back in.',
+                        action: 'Suspend',
+                        keep: 'Don’t suspend',
+                      )) {
+                    return;
+                  }
+                  if (!mounted) return;
+                  await _member('POST', suspended ? '/reinstate' : '/suspend');
+                },
               ),
               const SizedBox(width: 8),
               OutlineAction(

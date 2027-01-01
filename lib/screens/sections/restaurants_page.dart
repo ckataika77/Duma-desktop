@@ -64,7 +64,7 @@ class RestaurantsPage extends StatelessWidget {
         if (mine == null && session.restaurantsError == null)
           const Skeleton([
             SkeletonRows(
-                count: 2, leading: Icon(LucideIcons.store, size: 18)),
+                count: 2, leading: Icon(LucideIcons.store, size: 22)),
           ])
         else if (mine != null)
           RowsPanel(
@@ -74,13 +74,13 @@ class RestaurantsPage extends StatelessWidget {
               for (final r in mine)
                 LiveRow(
                   leading: const Icon(LucideIcons.store,
-                      size: 18, color: SwivtColors.text3),
+                      size: 22, color: SwivtColors.text3),
                   title: r.name,
                   subtitle: words(r.role),
                   trailing: [
                     if (r.id == session.restaurant?.id)
                       Text('Working on this one',
-                          style: sans(12, color: SwivtColors.text3))
+                          style: sans(15, color: SwivtColors.text3))
                     else
                       OutlineAction(
                           label: 'Work on this one',

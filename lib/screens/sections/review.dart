@@ -112,7 +112,7 @@ class _Review extends StatelessWidget {
                   applicant['name'],
                   applicant['email'] ?? applicant['phone'],
                 ].nonNulls.join(' · '),
-                style: sans(14, color: SwivtColors.text3)),
+                style: sans(17, color: SwivtColors.text3)),
             const SizedBox(height: 24),
             if (told != null) ...[
               InlineNotice('You told them: $told'),

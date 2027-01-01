@@ -31,7 +31,8 @@ anything people see; `duma` and `swivt` stay in code. Customers order on the web
 ## Structure
 
 - `lib/screens/workspaces.dart`: the sidebar. A section with `soon` has no API
-  yet and shows `ComingSoon`; remove `soon` when its endpoint exists.
+  yet and is listed under Coming soon instead of having its own entry; remove
+  `soon` when its endpoint exists.
 - `Can` (`session.dart`) decides what a role is offered. The API doesn't send
   `abilities` yet, so they follow from the role; keep them in step with
   `RestaurantRole` in the API.
@@ -39,8 +40,11 @@ anything people see; `duma` and `swivt` stay in code. Customers order on the web
   `LiveRow`), `ask.dart` (`askFor`, `strongly`), `lists.dart` (`QueryList`, `Facts`),
   `forms.dart` and `common.dart`: shared pieces. Look there first.
 - Colours come from `SwivtColors` and corners from `SwivtRadius`
-  (`lib/theme/swivt_theme.dart`), matching the web app. Orange is for small
-  markers; buttons are ink.
+  (`lib/theme/swivt_theme.dart`), matching the web app. Orange is for
+  markers and soft fills; buttons are ink.
+- Older managers use this: text is 15 or larger with at least 7:1 contrast,
+  buttons are about 48 high with words on them, and a colour never says
+  something alone.
 
 ## Waiting for the API
 

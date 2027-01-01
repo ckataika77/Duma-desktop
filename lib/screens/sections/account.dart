@@ -29,7 +29,7 @@ class AccountTab extends StatelessWidget {
           subtitle: 'DumaBuy asks for this to make you an owner or manager',
           trailing: [
             SelectableText('${user['id']}',
-                style: sans(14, weight: FontWeight.w500, tabular: true)),
+                style: sans(17, weight: FontWeight.w500, tabular: true)),
           ]),
       LiveRow(title: 'Name', subtitle: session.name, trailing: [
         OutlineAction(
@@ -335,8 +335,18 @@ class DevicesTab extends StatelessWidget {
               if (devices.length > 1)
                 OutlineAction(
                     label: 'Sign out all others',
-                    onTap: () => run('POST', 'me/tokens/revoke-others',
-                        'Other devices signed out')),
+                    onTap: () async {
+                      if (!await confirm(context,
+                          title: 'Sign out all other devices?',
+                          text: 'Everyone using this account on another device has to sign in again. This one stays signed in.',
+                          action: 'Sign them out',
+                          keep: 'Keep them signed in')) {
+                        return;
+                      }
+                      if (!context.mounted) return;
+                      await run('POST', 'me/tokens/revoke-others',
+                          'Other devices signed out');
+                    }),
             ]),
             RowsPanel(rows: [
               for (final d in devices)
@@ -351,8 +361,18 @@ class DevicesTab extends StatelessWidget {
                     else
                       OutlineAction(
                           label: 'Sign out',
-                          onTap: () => run('DELETE', 'me/tokens/${d['id']}',
-                              'Device signed out')),
+                          onTap: () async {
+                            if (!await confirm(context,
+                                title: 'Sign out ${d['name']}?',
+                                text: 'Whoever uses that device has to sign in again.',
+                                action: 'Sign it out',
+                                keep: 'Keep it signed in')) {
+                              return;
+                            }
+                            if (!context.mounted) return;
+                            await run('DELETE', 'me/tokens/${d['id']}',
+                                'Device signed out');
+                          }),
                   ],
                 ),
             ]),

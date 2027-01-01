@@ -37,9 +37,9 @@ class WorkOverview extends StatelessWidget {
                   invitations.where((i) => i['status'] == 'pending').length;
               return Figures([
                 Figure('Members', '${members.length}', 'in ${institution.name}',
-                    () => onNavigate('Members')),
+                    () => onNavigate('Members'), icon: LucideIcons.usersRound),
                 Figure('Invitations', '$waiting', 'waiting for an answer',
-                    () => onNavigate('Members')),
+                    () => onNavigate('Members'), icon: LucideIcons.mail),
               ]);
             },
           ),

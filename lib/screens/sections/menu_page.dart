@@ -465,7 +465,7 @@ class _Extras extends StatelessWidget {
                         '${(g['options'] as List).map((o) => o['name']).join(', ')}',
                     trailing: [
                       Text('On ${g['item_count'] ?? 0} items',
-                          style: sans(12, color: SwivtColors.text3)),
+                          style: sans(15, color: SwivtColors.text3)),
                       if (canEdit)
                         IconAction(LucideIcons.trash2, 'Delete ${g['name']}',
                             () async {

@@ -39,7 +39,7 @@ class Skeleton extends StatelessWidget {
 
 /// One grey block, for what isn't text: a button, a field, a photo.
 class Bone extends StatelessWidget {
-  const Bone({super.key, this.width, this.height = 36});
+  const Bone({super.key, this.width, this.height = 48});
   final double? width;
   final double height;
 
@@ -70,7 +70,7 @@ class SkeletonRows extends StatelessWidget {
             // Uneven, as real names are.
             title: 'A name here${' and more' * (i * 2 % 3)}',
             subtitle: 'A line about this one${' and more' * (i % 3)}',
-            trailing: [if (status) const Bone(width: 56, height: 26)],
+            trailing: [if (status) const Bone(width: 56, height: 32)],
           ),
       ]);
 }
@@ -89,12 +89,12 @@ class SkeletonFigures extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Branches', style: sans(13)),
-                const SizedBox(height: 10),
+                Text('Branches', style: sans(16, weight: FontWeight.w500)),
+                const SizedBox(height: 8),
                 Text('00',
-                    style: sans(28, weight: FontWeight.w500, height: 1)),
-                const SizedBox(height: 10),
-                Text('shown to customers', style: sans(12)),
+                    style: sans(34, weight: FontWeight.w600, height: 1)),
+                const SizedBox(height: 8),
+                Text('shown to customers', style: sans(15)),
               ],
             ),
           ),
@@ -120,12 +120,12 @@ class SkeletonForm extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('The details', style: sans(20, weight: FontWeight.w500)),
+                Text('The details', style: sans(24, weight: FontWeight.w500)),
                 for (var i = 0; i < fields; i++) ...[
                   const SizedBox(height: 20),
-                  Text('A label', style: sans(13)),
+                  Text('A label', style: sans(16)),
                   const SizedBox(height: 8),
-                  const Bone(height: 40),
+                  const Bone(height: 52),
                 ],
                 const SizedBox(height: 20),
                 const Bone(width: 96),

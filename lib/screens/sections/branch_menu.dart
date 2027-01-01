@@ -204,7 +204,7 @@ class _StockSelect extends StatelessWidget {
             {'is_available': false, 'sold_out_until': null}
           ),
         ])
-          PopupMenuItem(value: body, child: Text(text, style: sans(13))),
+          PopupMenuItem(value: body, child: Text(text, style: sans(16))),
       ],
       child: MouseRegion(cursor: SystemMouseCursors.click, child: status),
     );
@@ -265,7 +265,7 @@ class _BranchSizesState extends State<_BranchSizes> with ApiForm {
                           hint: kwachaText(v['price_minor'] as int),
                           optional: true,
                           allowZero: false)
-                      : Text(v['name'] as String, style: sans(14)),
+                      : Text(v['name'] as String, style: sans(17)),
                 ),
                 const SizedBox(width: 12),
                 Padding(

@@ -101,11 +101,11 @@ class SectionKicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(bottom: 4),
-        child: Text(text, style: sans(13, color: SwivtColors.text3)),
+        child: Text(text, style: sans(16, color: SwivtColors.text3)),
       );
 }
 
-/// Ink primary button, 8px corners (`.primary-action`).
+/// Ink primary button (`.primary-action`).
 class PrimaryAction extends StatelessWidget {
   const PrimaryAction({
     super.key,
@@ -124,16 +124,16 @@ class PrimaryAction extends StatelessWidget {
   Widget build(BuildContext context) {
     final iconWidget = icon == null
         ? null
-        : Icon(icon, size: 16, color: const Color(0xFFFBFAF8));
+        : Icon(icon, size: 20, color: const Color(0xFFFBFAF8));
     return Tap(
       onTap: onTap,
       pressScale: true,
       radius: SwivtRadius.control,
       color: SwivtColors.action,
       hoverColor: SwivtColors.actionHover,
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.symmetric(horizontal: 22),
       child: SizedBox(
-        height: 40,
+        height: 52,
         child: Row(
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
@@ -143,7 +143,7 @@ class PrimaryAction extends StatelessWidget {
               const SizedBox(width: 8),
             ],
             Text(label,
-                style: sans(14,
+                style: sans(17,
                     weight: FontWeight.w500, color: const Color(0xFFFBFAF8))),
             if (iconWidget != null && trailingIcon) ...[
               const SizedBox(width: 8),
@@ -174,17 +174,17 @@ class OutlineAction extends StatelessWidget {
       color: SwivtColors.card,
       hoverColor: SwivtColors.raised,
       border: Border.all(color: SwivtColors.lineStrong),
-      padding: const EdgeInsets.symmetric(horizontal: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 18),
       child: SizedBox(
-        height: 36,
+        height: 52,
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             if (icon != null) ...[
-              Icon(icon, size: 16, color: SwivtColors.ink),
+              Icon(icon, size: 20, color: SwivtColors.ink),
               const SizedBox(width: 8),
             ],
-            Text(label, style: sans(13, weight: FontWeight.w500)),
+            Text(label, style: sans(16, weight: FontWeight.w500)),
           ],
         ),
       ),
@@ -200,7 +200,7 @@ class TextAction extends StatelessWidget {
     required this.onTap,
     this.icon = LucideIcons.arrowRight,
     this.color = SwivtColors.ink,
-    this.size = 12,
+    this.size = 16,
   });
 
   final String label;
@@ -215,11 +215,13 @@ class TextAction extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(label,
-                style: sans(size, weight: FontWeight.w500, color: color)),
+            Flexible(
+              child: Text(label,
+                  style: sans(size, weight: FontWeight.w500, color: color)),
+            ),
             if (icon != null) ...[
               const SizedBox(width: 6),
-              Icon(icon, size: 14, color: color),
+              Icon(icon, size: 18, color: color),
             ],
           ],
         ),
@@ -228,21 +230,37 @@ class TextAction extends StatelessWidget {
 
 /// Status label with "good" / "waiting" tones (`.status-label`).
 class StatusLabel extends StatelessWidget {
-  const StatusLabel(this.text, {super.key, required this.good});
+  const StatusLabel(this.text, {super.key, required this.good, this.icon});
   final String text;
   final bool good;
 
+  /// Says the same as the colour, for those who can't tell colours apart.
+  final IconData? icon;
+
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
         decoration: BoxDecoration(
           color: good ? SwivtColors.goodBg : SwivtColors.waitingBg,
-          borderRadius: BorderRadius.circular(3),
+          borderRadius: BorderRadius.circular(12),
         ),
-        child: Text(text,
-            style: sans(12,
-                weight: FontWeight.w500,
-                color: good ? SwivtColors.goodText : SwivtColors.waitingText)),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon ?? (good ? LucideIcons.circleCheck : LucideIcons.clock3),
+                size: 18,
+                color: good ? SwivtColors.goodText : SwivtColors.waitingText),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(text,
+                  style: sans(15,
+                      weight: FontWeight.w600,
+                      color: good
+                          ? SwivtColors.goodText
+                          : SwivtColors.waitingText)),
+            ),
+          ],
+        ),
       );
 }
 
@@ -266,7 +284,7 @@ class OpsToolbar extends StatelessWidget {
             children: [
               if (kicker != null) SectionKicker(kicker!),
               Text(title,
-                  style: sans(28, weight: FontWeight.w500, height: 1.3)),
+                  style: sans(34, weight: FontWeight.w500, height: 1.3)),
             ],
           ),
         ),
@@ -310,7 +328,7 @@ class Panel extends StatelessWidget {
       );
 }
 
-/// Opens a dialog: white, 16px corners, 24px padding, title and a
+/// Opens a dialog: white, 28px corners, 24px padding, title and a
 /// close button in the top right. Escape and the backdrop close it.
 Future<T?> showSwivtDialog<T>(
   BuildContext context, {
@@ -349,7 +367,7 @@ class _SwivtDialog extends StatelessWidget {
       child: Material(
         type: MaterialType.transparency,
         child: Container(
-          width: 512,
+          width: 600,
           constraints: BoxConstraints(maxHeight: maxHeight),
           clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
@@ -372,9 +390,9 @@ class _SwivtDialog extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Padding(
-                      padding: const EdgeInsets.only(right: 32),
+                      padding: const EdgeInsets.only(right: 48),
                       child: Text(title,
-                          style: sans(18, weight: FontWeight.w500)),
+                          style: sans(22, weight: FontWeight.w500)),
                     ),
                     const SizedBox(height: 20),
                     builder(context),
@@ -391,10 +409,10 @@ class _SwivtDialog extends StatelessWidget {
                     radius: SwivtRadius.control,
                     hoverColor: SwivtColors.raised,
                     child: const SizedBox(
-                      width: 32,
-                      height: 32,
+                      width: 44,
+                      height: 44,
                       child: Icon(LucideIcons.x,
-                          size: 16, color: SwivtColors.text2),
+                          size: 20, color: SwivtColors.text2),
                     ),
                   ),
                 ),
@@ -412,11 +430,12 @@ void showToast(ScaffoldMessengerState messenger, String text) {
   messenger.clearSnackBars();
   messenger.showSnackBar(SnackBar(
     behavior: SnackBarBehavior.floating,
-    width: 460,
+    width: 560,
+    duration: const Duration(seconds: 7),
     backgroundColor: SwivtColors.ink,
     shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(SwivtRadius.control)),
-    content: Text(text, style: sans(13, color: Colors.white)),
+    content: Text(text, style: sans(16, color: Colors.white)),
   ));
 }
 

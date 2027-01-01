@@ -54,21 +54,23 @@ class _QueryListState extends State<QueryList> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (widget.intro case final intro?) ...[
-          Text(intro, style: sans(13, color: SwivtColors.text3, height: 1.5)),
+          Text(intro, style: sans(16, color: SwivtColors.text3, height: 1.5)),
           const SizedBox(height: 16),
         ],
         if (widget.tabs.length > 1 || widget.actions.isNotEmpty) ...[
           Row(children: [
-            if (widget.tabs.length > 1)
-              Tabs(
-                labels: widget.tabs.keys.toList(),
-                active: _tab,
-                onSelect: (t) => setState(() {
-                  _tab = t;
-                  _page = 0;
-                }),
-              ),
-            const Spacer(),
+            Expanded(
+              child: widget.tabs.length > 1
+                  ? Tabs(
+                      labels: widget.tabs.keys.toList(),
+                      active: _tab,
+                      onSelect: (t) => setState(() {
+                        _tab = t;
+                        _page = 0;
+                      }),
+                    )
+                  : const SizedBox(),
+            ),
             for (final a in widget.actions) ...[const SizedBox(width: 8), a],
           ]),
           const SizedBox(height: 16),
@@ -121,13 +123,13 @@ class Facts extends StatelessWidget {
                     SizedBox(
                         width: 160,
                         child: Text(name,
-                            style: sans(13, color: SwivtColors.text3))),
+                            style: sans(16, color: SwivtColors.text3))),
                     const SizedBox(width: 12),
                     Expanded(
                         child: SelectableText(value,
                             style: code.contains(name)
-                                ? mono(13)
-                                : sans(13, height: 1.4))),
+                                ? mono(16)
+                                : sans(16, height: 1.4))),
                   ],
                 ),
               ),
@@ -153,12 +155,12 @@ class NoteRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: sans(14, weight: FontWeight.w500)),
+                  Text(title, style: sans(17, weight: FontWeight.w500)),
                   for (final line in lines)
                     if (line != null && line.isNotEmpty) ...[
                       const SizedBox(height: 4),
                       Text(line,
-                          style: sans(13,
+                          style: sans(16,
                               color: SwivtColors.text3, height: 1.5)),
                     ],
                 ],

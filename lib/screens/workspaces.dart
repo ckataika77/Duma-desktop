@@ -23,6 +23,11 @@ class Section {
 const settingsSection = Section(
     LucideIcons.settings, 'Settings', 'Your details, account and devices');
 
+/// Everything in a workspace that has [Section.soon], in one place, so the
+/// sidebar only offers what works.
+const soonSection =
+    Section(LucideIcons.hourglass, 'Coming soon', 'What will be here later');
+
 /// The sidebar groups of each workspace, as in the Duma-web redesign.
 const sections = <Workspace, List<(String, List<Section>)>>{
   Workspace.restaurant: [

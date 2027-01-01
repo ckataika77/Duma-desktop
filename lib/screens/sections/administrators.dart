@@ -147,7 +147,7 @@ class _AuthenticatorState extends State<_Authenticator> with ApiForm {
             child: Row(children: [
               Expanded(
                   child: SelectableText(widget.secret,
-                      style: mono(14, height: 1.5))),
+                      style: mono(17, height: 1.5))),
               IconAction(
                   LucideIcons.copy,
                   'Copy the key',

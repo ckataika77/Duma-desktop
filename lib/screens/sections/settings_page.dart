@@ -97,9 +97,18 @@ class _Restaurant extends StatelessWidget {
                           '$label saved');
                     }
                   : null,
-              onRemove: () => run(
-                  () => session.call('DELETE', '$path/$kind'),
-                  '$label removed'),
+              onRemove: () async {
+                if (!await confirm(context,
+                    title: 'Remove the ${label.toLowerCase()}?',
+                    text: 'Customers no longer see it. To have it back you need to add it again.',
+                    action: 'Remove',
+                    keep: 'Keep it')) {
+                  return;
+                }
+                if (!context.mounted) return;
+                await run(() => session.call('DELETE', '$path/$kind'),
+                    '$label removed');
+              },
             );
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -146,6 +146,73 @@ void main() {
       for (var d = 1; d <= 7; d++)
         {'day_of_week': d, 'opens_at': '08:30', 'closes_at': '21:00'},
     ]);
+
+    // Now every day has hours, so taking some away asks first.
+    await tap(tester, find.byTooltip('Remove').first);
+    expect(find.text('Remove 8:30 to 21:00 from Monday?'), findsOneWidget);
+    await tap(tester, find.text('Keep hours'));
+    expect(find.byTooltip('Remove'), findsNWidgets(7));
+    await tap(tester, find.byTooltip('Remove').first);
+    await tap(tester, find.text('Remove hours'));
+    expect(find.byTooltip('Remove'), findsNWidgets(6));
+    await tap(tester, find.text('Copy Monday to every day'));
+    await tap(tester, find.text('Keep the hours'));
+    expect(find.byTooltip('Remove'), findsNWidgets(6));
+
+    // A row nobody filled in goes without a question.
+    await tap(tester, find.text('Add hours').at(1));
+    expect(find.byTooltip('Remove'), findsNWidgets(7));
+    await tap(tester, find.byTooltip('Remove').at(1));
+    expect(find.byTooltip('Remove'), findsNWidgets(6));
+  });
+
+  testWidgets('what happens at once asks first, and keeping sends nothing',
+      (tester) async {
+    final (api, _) = await open(tester, 'Branches', replies: {
+      'GET restaurants/1/branches': {
+        'data': [branch],
+      },
+      'GET restaurants/1/branches/7/special-hours': {
+        'data': {
+          'dates': [
+            {'date': '2027-01-01', 'closed': true, 'reason': 'New Year'},
+          ],
+        },
+      },
+      'GET restaurants/1/invitations': {
+        'data': [
+          {
+            'id': 3,
+            'status': 'pending',
+            'target': 'grace@example.com',
+            'role': 'cashier',
+            'expires_at': '2027-01-05T10:00:00Z',
+          },
+        ],
+      },
+      'DELETE restaurants/1/branches/7/special-hours/2027-01-01':
+          <String, dynamic>{},
+      'DELETE restaurants/1/invitations/3': <String, dynamic>{},
+    });
+    Iterable<String> deleted() =>
+        api.sent.map((s) => s.$1).where((s) => s.startsWith('DELETE'));
+
+    await tap(tester, find.text('Area 10').last);
+    await tap(tester, find.byKey(const ValueKey('tab-Special days')));
+    await tap(tester, find.byTooltip('Go back to the weekly hours'));
+    await tap(tester, find.text('Keep it'));
+    expect(deleted(), isEmpty);
+    await tap(tester, find.byTooltip('Go back to the weekly hours'));
+    await tap(tester, find.text('Remove special day'));
+    expect(deleted(), hasLength(1));
+
+    await tap(tester, find.byKey(const ValueKey('nav-Team')));
+    await tap(tester, find.byTooltip('Cancel this invitation'));
+    await tap(tester, find.text('Keep invitation'));
+    expect(deleted(), hasLength(1));
+    await tap(tester, find.byTooltip('Cancel this invitation'));
+    await tap(tester, find.text('Cancel invitation'));
+    expect(deleted(), hasLength(2));
   });
 
   testWidgets('a cashier sees branches and stock but cannot edit the menu',
@@ -333,8 +400,8 @@ void main() {
     await session.restore();
     await tester.pumpWidget(SwivtDesktopApp(session: session));
     await tester.pumpAndSettle();
-    expect(find.text('1 on the menu'), findsOneWidget);
-    expect(find.text('1 invitation waiting'), findsOneWidget);
+    expect(find.text('of 2 items'), findsOneWidget);
+    expect(find.text('people, 1 invited'), findsOneWidget);
   });
 
   testWidgets('menu items are searched, filtered and paged', (tester) async {

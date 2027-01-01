@@ -58,6 +58,10 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('sign-out')));
     await tester.pumpAndSettle();
+    expect(find.text('Sign out of DumaBuy?'), findsOneWidget);
+    expect(store.values['token'], 'token-1');
+    await tester.tap(find.text('Sign out').last);
+    await tester.pumpAndSettle();
     expect(find.text('Sign in to DumaBuy'), findsOneWidget);
     expect(store.values, isEmpty);
     expect(api.sent.last.$1, 'POST auth/logout');

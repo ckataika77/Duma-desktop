@@ -331,7 +331,17 @@ class PaymentAlerts extends StatelessWidget {
                     label: 'Take', onTap: () => step('take', 'It’s yours')),
               OutlineAction(
                   label: 'Finish',
-                  onTap: () => step('resolve', 'Alert finished')),
+                  onTap: () async {
+                    if (!await confirm(context,
+                        title: 'Finish this alert?',
+                        text: 'It leaves the list of open alerts for everyone. Finish it once the problem is dealt with.',
+                        action: 'Finish alert',
+                        keep: 'Keep it open')) {
+                      return;
+                    }
+                    if (!context.mounted) return;
+                    await step('resolve', 'Alert finished');
+                  }),
             ],
           ],
         );
@@ -622,7 +632,7 @@ class TransferRow extends StatelessWidget {
           builder: (_) => Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  SelectableText(found!['phone'] as String, style: mono(20)),
+                  SelectableText(found!['phone'] as String, style: mono(24)),
                   const SizedBox(height: 12),
                   const FormIntro('It is recorded that you looked at this.'),
                 ],
@@ -1006,7 +1016,7 @@ class _PaymentReportsState extends State<PaymentReports> {
                       ],
                       trailing: [
                         Text(_signed(b['balance_minor'] as int),
-                            style: sans(14,
+                            style: sans(17,
                                 weight: FontWeight.w500, tabular: true)),
                       ],
                     ),

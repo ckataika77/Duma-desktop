@@ -41,9 +41,158 @@ String _said(Json d) {
     'returned' => 'The rider brought it back',
     'failed' => 'The rider couldn’t deliver it',
     'interrupted' => 'The rider was stopped, so finish this order yourself',
-    'no_rider_found' => 'No rider was free. Try again, or send it yourself',
-    _ => 'No DumaBuy rider has it. You can ask for one, or send it yourself',
+    'no_rider_found' => 'No rider was free. Look again, or deliver it yourselves',
+    _ => 'No DumaBuy rider was asked',
   };
+}
+
+/// Whether it is before the time a scheduled order should be started. The API
+/// takes no request for a rider until then.
+bool tooEarlyForRider(Json order) => const ['upcoming', 'approaching']
+    .contains((order['schedule'] as Map?)?['timing']);
+
+/// Whether a DumaBuy rider can be asked for: until the food leaves, and not
+/// while one is being looked for or has the order.
+bool canFindRider(Json order, Json? delivery) =>
+    delivery != null &&
+    const ['accepted', 'preparing', 'ready'].contains(order['status']) &&
+    !tooEarlyForRider(order) &&
+    (delivery['status'] == 'not_requested' || delivery['closed_at'] != null);
+
+/// Asks DumaBuy for a rider for the order at [path].
+Future<void> findRider(BuildContext context, String path, Json order) async {
+  final session = SessionScope.read(context);
+  await act(context, () async {
+    try {
+      await session.call('POST', '$path/rider-search');
+    } on ApiException catch (e) {
+      if (e.code != 'rider_pay_not_configured') rethrow;
+      // Only DumaBuy can set the pay, so say what the restaurant can do.
+      throw ApiException(
+          e.status,
+          'DumaBuy riders aren’t available yet. ${order['status'] == 'ready' ? 'Choose' : 'Once it’s ready, choose'} “Deliver it ourselves”',
+          code: e.code);
+    }
+  }, done: 'Looking for a rider');
+}
+
+/// What the restaurant does next about the delivery, in words, so nobody has
+/// to guess when to stop pressing buttons.
+class DeliveryGuide extends StatelessWidget {
+  const DeliveryGuide(
+      {super.key,
+      required this.path,
+      required this.order,
+      required this.delivery,
+      required this.reload,
+      required this.ourselves});
+  final String path;
+  final Json order;
+  final Json delivery;
+  final Future<void> Function() reload;
+
+  /// The button for when the restaurant delivers it. Only for a ready order.
+  final Widget? ourselves;
+
+  @override
+  Widget build(BuildContext context) {
+    final status = order['status'];
+    final ready = status == 'ready';
+    final name = (delivery['rider'] as Map?)?['display_name'] ?? 'The rider';
+    final find = canFindRider(order, delivery);
+    final (title, text) = switch (delivery['status']) {
+      'searching' when delivery['closed_at'] == null => (
+          'Looking for a DumaBuy rider',
+          ready
+              ? 'You don’t need to press anything. Keep the food until a rider comes.'
+              : 'Carry on preparing the food, and press Mark ready when it’s done.'
+        ),
+      'rider_assigned' => (
+          '$name is delivering this order',
+          ready
+              ? 'Give them the food and read out the pickup code. After that they do the rest, so there is nothing more to press.'
+              : 'Carry on preparing the food, and press Mark ready when it’s done.'
+        ),
+      'on_the_way' => (
+          '$name has the food',
+          'They mark it delivered. There is nothing more to press.'
+        ),
+      _ when status == 'picked_up' && delivery['status'] != 'returning' => (
+          'You are delivering this order yourselves',
+          'Press Mark delivered once the customer has the food.'
+        ),
+      _
+          when tooEarlyForRider(order) &&
+              const ['accepted', 'preparing', 'ready'].contains(status) =>
+        (
+          'You can ask for a DumaBuy rider from ${whenShort((order['schedule'] as Map)['preparation_due_at'])}',
+          'The customer wants this order later. That is when to start preparing it.'
+        ),
+      _ when find && ready => (
+          'Who delivers this order?',
+          delivery['status'] == 'no_rider_found'
+              ? 'No rider was free. Look again, or deliver it yourselves.'
+              : 'Choose one. If you deliver it yourselves, you can’t ask for a rider afterwards.'
+        ),
+      _ when find => (
+          'Need a DumaBuy rider?',
+          'You can ask for one now, or after the food is ready.'
+        ),
+      _ => (null, ''),
+    };
+    if (title == null) return const SizedBox();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Panel(
+        padding: const EdgeInsets.all(24),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const IconBadge(LucideIcons.bike),
+            const SizedBox(width: 20),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: sans(22, weight: FontWeight.w600)),
+                  const SizedBox(height: 6),
+                  Text(text,
+                      style: sans(17, color: SwivtColors.text2, height: 1.4)),
+                  if (find || ourselves != null) ...[
+                    const SizedBox(height: 18),
+                    Wrap(spacing: 12, runSpacing: 12, children: [
+                      if (find)
+                        // Before the food is ready, the next step matters more.
+                        if (ready)
+                          PrimaryAction(
+                              label: _findLabel,
+                              icon: LucideIcons.bike,
+                              onTap: () => _find(context))
+                        else
+                          OutlineAction(
+                              label: _findLabel,
+                              icon: LucideIcons.bike,
+                              onTap: () => _find(context)),
+                      ?ourselves,
+                    ]),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  String get _findLabel => delivery['status'] == 'not_requested'
+      ? 'Find a DumaBuy rider'
+      : 'Look again';
+
+  Future<void> _find(BuildContext context) async {
+    await findRider(context, path, order);
+    await reload();
+  }
 }
 
 /// Riders asked before, such as `2 declined, 1 not answered`.
@@ -107,27 +256,11 @@ class OrderRider extends StatelessWidget {
     final schedule = order['schedule'] as Map?;
     final waiting =
         const ['accepted', 'preparing', 'ready'].contains(order['status']);
-    final early = schedule?['timing'] == 'upcoming';
+    final early = tooEarlyForRider(order);
     final may = restaurant.can(Can.dispatchOrders);
 
     Future<void> step(String name, String done) async {
       await act(context, () => session.call('POST', '$path/$name'), done: done);
-      await reload();
-    }
-
-    Future<void> search() async {
-      await act(context, () async {
-        try {
-          await session.call('POST', '$path/rider-search');
-        } on ApiException catch (e) {
-          if (e.code != 'rider_pay_not_configured') rethrow;
-          // Only DumaBuy can set the pay, so say what the restaurant can do.
-          throw ApiException(
-              e.status,
-              'DumaBuy riders aren’t available yet. ${order['status'] == 'ready' ? 'Use' : 'Once it’s ready, use'} Send out to deliver it yourself',
-              code: e.code);
-        }
-      }, done: 'Looking for a rider');
       await reload();
     }
 
@@ -200,17 +333,17 @@ class OrderRider extends StatelessWidget {
           if (may && waiting && status == 'searching')
             OutlineAction(
                 label: 'Stop looking',
-                onTap: () => step('rider-search/cancel', 'Stopped looking')),
-          if (may &&
-              waiting &&
-              !early &&
-              (status == 'not_requested' || d['closed_at'] != null))
-            OutlineAction(
-                label: status == 'not_requested'
-                    ? 'Find a rider'
-                    : 'Look again',
-                icon: LucideIcons.bike,
-                onTap: search),
+                onTap: () async {
+                  if (!await confirm(context,
+                      title: 'Stop looking for a rider?',
+                      text: 'No DumaBuy rider comes for this order. You can look again later, or deliver it yourselves.',
+                      action: 'Stop looking',
+                      keep: 'Keep looking')) {
+                    return;
+                  }
+                  if (!context.mounted) return;
+                  await step('rider-search/cancel', 'Stopped looking');
+                }),
         ]),
         if (rider?['pickup_code'] case final String code) ...[
           _PickupCode(code, rider!['display_name'] as String),
@@ -313,11 +446,11 @@ class _PickupCode extends StatelessWidget {
             Expanded(
               child: Text(
                   'Read this code to $name when you hand the food over',
-                  style: sans(13, color: SwivtColors.text2, height: 1.5)),
+                  style: sans(16, color: SwivtColors.text2, height: 1.5)),
             ),
             const SizedBox(width: 16),
             SelectableText(code,
-                style: sans(26,
+                style: sans(32,
                     weight: FontWeight.w600, tabular: true, spacing: 3)),
           ],
         ),

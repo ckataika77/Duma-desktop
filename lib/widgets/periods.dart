@@ -58,12 +58,35 @@ class PeriodsEditor extends StatelessWidget {
       {super.key,
       required this.periods,
       required this.onChanged,
+      this.day,
       this.closedLabel = 'Closed',
       this.enabled = true});
   final List<PeriodFields> periods;
+
+  /// Which day this is, for the question before hours are removed.
+  final String? day;
   final VoidCallback onChanged;
   final String closedLabel;
   final bool enabled;
+
+  Future<void> _remove(BuildContext context, PeriodFields p) async {
+    final opens = p.opens.text.trim();
+    final closes = p.closes.text.trim();
+    // Nothing is lost with a row nobody filled in.
+    if (opens.isNotEmpty || closes.isNotEmpty) {
+      final hours = [opens, closes].where((t) => t.isNotEmpty).join(' to ');
+      if (!await confirm(context,
+          title: 'Remove $hours${day == null ? '' : ' from $day'}?',
+          text: 'Customers won’t see this change until you save.',
+          action: 'Remove hours',
+          keep: 'Keep hours')) {
+        return;
+      }
+      if (!context.mounted) return;
+    }
+    periods.remove(p);
+    onChanged();
+  }
 
   @override
   Widget build(BuildContext context) => Column(
@@ -75,21 +98,19 @@ class PeriodsEditor extends StatelessWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  SizedBox(width: 120, child: _field(p.opens, end: false)),
+                  SizedBox(width: 140, child: _field(p.opens, end: false)),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(10, 10, 10, 0),
                     child: Text('to',
-                        style: sans(13, color: SwivtColors.text3)),
+                        style: sans(16, color: SwivtColors.text3)),
                   ),
-                  SizedBox(width: 120, child: _field(p.closes, end: true)),
+                  SizedBox(width: 140, child: _field(p.closes, end: true)),
                   if (enabled) ...[
                     const SizedBox(width: 6),
                     Padding(
                       padding: const EdgeInsets.only(top: 4),
-                      child: IconAction(LucideIcons.x, 'Remove', () {
-                        periods.remove(p);
-                        onChanged();
-                      }),
+                      child: IconAction(LucideIcons.x, 'Remove',
+                          () => _remove(context, p)),
                     ),
                   ],
                 ],
@@ -98,14 +119,14 @@ class PeriodsEditor extends StatelessWidget {
           Row(
             children: [
               if (periods.isEmpty) ...[
-                Text(closedLabel, style: sans(13, color: SwivtColors.text3)),
+                Text(closedLabel, style: sans(16, color: SwivtColors.text3)),
                 const SizedBox(width: 16),
               ],
               if (enabled && periods.length < 4)
                 TextAction(
                   label: 'Add hours',
                   icon: LucideIcons.plus,
-                  size: 13,
+                  size: 16,
                   onTap: () {
                     periods.add(periods.isEmpty
                         ? PeriodFields('08:00', '21:00')
@@ -168,16 +189,28 @@ class _WeekEditorState extends State<WeekEditor> with ApiForm {
     super.dispose();
   }
 
-  void _copyMonday() => setState(() {
-        for (final day in _days.skip(1)) {
-          day
-            ..clear()
-            ..addAll([
-              for (final p in _days.first)
-                PeriodFields(p.opens.text, p.closes.text),
-            ]);
-        }
-      });
+  Future<void> _copyMonday() async {
+    if (_days.skip(1).any((day) => day.isNotEmpty) &&
+        !await confirm(context,
+            title: 'Copy Monday to every day?',
+            text: 'This replaces the hours of the other six days. '
+                'Customers won’t see this change until you save.',
+            action: 'Copy Monday',
+            keep: 'Keep the hours')) {
+      return;
+    }
+    if (!mounted) return;
+    setState(() {
+      for (final day in _days.skip(1)) {
+        day
+          ..clear()
+          ..addAll([
+            for (final p in _days.first)
+              PeriodFields(p.opens.text, p.closes.text),
+          ]);
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) => ProductForm(
@@ -190,11 +223,12 @@ class _WeekEditorState extends State<WeekEditor> with ApiForm {
                 SizedBox(
                   width: 110,
                   child: Text(weekdays[i],
-                      style: sans(13, weight: FontWeight.w500)),
+                      style: sans(16, weight: FontWeight.w500)),
                 ),
                 Expanded(
                   child: PeriodsEditor(
                     periods: day,
+                    day: weekdays[i],
                     closedLabel: widget.closedLabel,
                     enabled: widget.enabled,
                     onChanged: () => setState(() {}),

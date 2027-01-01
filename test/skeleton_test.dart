@@ -54,6 +54,7 @@ void main() {
       final nav = find.byKey(ValueKey('nav-$page'));
       await tester.scrollUntilVisible(nav, 100,
           scrollable: find.byType(Scrollable).first);
+      await tester.pump();
       await tester.tap(nav);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
@@ -107,6 +108,7 @@ void main() {
       final nav = find.byKey(ValueKey('nav-$page'));
       await tester.scrollUntilVisible(nav, 100,
           scrollable: find.byType(Scrollable).first);
+      await tester.pump();
       await tester.tap(nav);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));

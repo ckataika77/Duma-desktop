@@ -327,11 +327,21 @@ class _Application extends StatelessWidget {
                           IconAction(
                             LucideIcons.trash2,
                             'Remove ${d['original_name']}',
-                            () => run(
-                              'DELETE',
-                              '/documents/${d['id']}',
-                              'Document removed',
-                            ),
+                            () async {
+                              if (!await confirm(context,
+                                  title: 'Remove ${d['original_name']}?',
+                                  text: 'DumaBuy no longer has it. To send it again you need the file.',
+                                  action: 'Remove document',
+                                  keep: 'Keep it')) {
+                                return;
+                              }
+                              if (!context.mounted) return;
+                              await run(
+                                'DELETE',
+                                '/documents/${d['id']}',
+                                'Document removed',
+                              );
+                            },
                           ),
                       ],
                     ),
@@ -354,7 +364,17 @@ class _Application extends StatelessWidget {
                     PrimaryAction(
                       label: 'Send for review',
                       icon: null,
-                      onTap: () => run('POST', '/submit', 'Sent for review'),
+                      onTap: () async {
+                        if (!await confirm(context,
+                            title: 'Send this for review?',
+                            text: 'You can’t change your details while DumaBuy reviews them.',
+                            action: 'Send for review',
+                            keep: 'Not yet')) {
+                          return;
+                        }
+                        if (!context.mounted) return;
+                        await run('POST', '/submit', 'Sent for review');
+                      },
                     ),
                   if (editable)
                     OutlineAction(
@@ -458,10 +478,10 @@ class ApplicationFacts extends StatelessWidget {
                     width: 150,
                     child: Text(
                       label,
-                      style: sans(13, color: SwivtColors.text3),
+                      style: sans(16, color: SwivtColors.text3),
                     ),
                   ),
-                  Expanded(child: Text('$value', style: sans(13, height: 1.4))),
+                  Expanded(child: Text('$value', style: sans(16, height: 1.4))),
                 ],
               ),
             ),

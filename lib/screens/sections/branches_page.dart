@@ -34,7 +34,7 @@ class _BranchesPageState extends State<BranchesPage> {
         OpsToolbar(title: 'Your branches', actions: [Bone(width: 120)]),
         SizedBox(height: 25),
         SkeletonRows(
-            leading: Icon(LucideIcons.mapPin, size: 18)),
+            leading: Icon(LucideIcons.mapPin, size: 22)),
       ],
       load: session.fetchBranches,
       builder: (context, branches, reload) {
@@ -62,14 +62,14 @@ class _BranchesPageState extends State<BranchesPage> {
                   for (final b in branches)
                     LiveRow(
                       leading: const Icon(LucideIcons.mapPin,
-                          size: 18, color: SwivtColors.text3),
+                          size: 22, color: SwivtColors.text3),
                       title: b['name'] as String,
                       subtitle: _where(b),
                       trailing: [
                         if (branches.length > 1 &&
                             b['id'] == session.branch?['id'])
                           Text('Working here',
-                              style: sans(12, color: SwivtColors.text3)),
+                              style: sans(15, color: SwivtColors.text3)),
                         StatusLabel(b['is_active'] == true ? 'Active' : 'Off',
                             good: b['is_active'] == true),
                       ],
@@ -88,7 +88,7 @@ class _BranchesPageState extends State<BranchesPage> {
               child: TextAction(
                   label: 'All branches',
                   icon: LucideIcons.cornerUpLeft,
-                  size: 13,
+                  size: 16,
                   onTap: () => setState(() => _open = null)),
             ),
             const SizedBox(height: 14),

@@ -184,7 +184,11 @@ void main() {
       'POST $_path/REFEEE/cash-collections': <String, dynamic>{},
     });
     await tap(tester, tab('On the way'));
-    await tap(tester, find.text('Delivered'));
+    await tap(tester, find.text('Mark delivered'));
+    await tap(tester, find.text('Not yet'));
+    expect(api.sent.where((s) => s.$1.endsWith('/deliver')), isEmpty);
+    await tap(tester, find.text('Mark delivered'));
+    await tap(tester, find.text('Mark delivered').last);
     expect(find.text('Cash received'), findsOneWidget);
     await tester.enterText(find.byType(TextFormField).last, '11,000');
     await tap(tester, find.widgetWithText(FormSubmit, 'Record cash'));
@@ -236,7 +240,7 @@ void main() {
       'POST $_path/REFBBB/start-preparing':
           const ApiException(409, 'This order cannot make that change.'),
     }, role: 'kitchen');
-    expect(find.text('Accept'), findsNothing);
+    expect(find.text('Accept order'), findsNothing);
     expect(tab('On the way'), findsNothing);
     expect(find.byKey(const ValueKey('nav-Payments')), findsNothing);
     await tap(tester, tab('Kitchen'));
@@ -292,13 +296,13 @@ void main() {
     api.replies['GET $_path/REFCCC/delivery'] = carried(
         'rider_assigned', 'to_restaurant',
         more: {'pickup_code': '1749'});
-    await tap(tester, find.text('Find a rider'));
+    await tap(tester, find.text('Find a DumaBuy rider'));
     expect(find.text('Looking for a rider'), findsOneWidget);
     expect(find.text('1749'), findsOneWidget);
     expect(find.text('Chikondi is coming to collect it'), findsOneWidget);
     expect(find.text('Motorbike, LL 4521'), findsOneWidget);
     expect(find.text('1 declined'), findsOneWidget);
-    expect(find.text('Send out'), findsNothing);
+    expect(find.text('Deliver it ourselves'), findsNothing);
 
     await tap(tester, find.text('Take it from the rider'));
     await tester.enterText(find.byType(TextFormField).last, 'Too slow');
@@ -320,11 +324,11 @@ void main() {
   });
 
   for (final (status, tabName, advice) in const [
-    ('ready', 'Ready', 'Use Send out to deliver it yourself'),
+    ('ready', 'Ready', 'Choose “Deliver it ourselves”'),
     (
       'preparing',
       'Kitchen',
-      'Once it’s ready, use Send out to deliver it yourself'
+      'Once it’s ready, choose “Deliver it ourselves”'
     ),
   ]) {
     testWidgets('without rider pay, a $status order says what to do instead',
@@ -338,12 +342,75 @@ void main() {
       });
       await tap(tester, tab(tabName));
       await tap(tester, find.text('CCC · Thoko'));
-      await tap(tester, find.text('Find a rider'));
+      await tap(tester, find.text('Find a DumaBuy rider'));
       expect(find.text('DumaBuy riders aren’t available yet. $advice'),
           findsOneWidget);
       expect(find.textContaining('currency'), findsNothing);
     });
   }
+
+  testWidgets('a ready delivery asks who takes it, and says what that means',
+      (tester) async {
+    final api = await open(tester, {
+      'GET $_openQuery': data([order('CCC', 'ready')]),
+      'GET $_path/REFCCC': {'data': order('CCC', 'ready')},
+      'POST $_path/REFCCC/hand-over': {'data': order('CCC', 'picked_up')},
+    });
+    await tap(tester, tab('Ready'));
+    await tap(tester, find.text('Arrange delivery'));
+    expect(find.text('Who delivers this order?'), findsOneWidget);
+    expect(find.text('Find a DumaBuy rider'), findsOneWidget);
+    await tap(tester, find.text('Deliver it ourselves'));
+    expect(find.textContaining('No DumaBuy rider will come'), findsOneWidget);
+    await tap(tester, find.text('Go back'));
+    expect(api.sent.where((s) => s.$1.endsWith('/hand-over')), isEmpty);
+
+    api.replies['GET $_path/REFCCC'] = {'data': order('CCC', 'picked_up')};
+    await tap(tester, find.text('Deliver it ourselves'));
+    await tap(tester, find.text('Yes, we deliver it'));
+    expect(api.sent.where((s) => s.$1.endsWith('/hand-over')), hasLength(1));
+    expect(
+        find.text('You are delivering this order yourselves'), findsOneWidget);
+    expect(find.text('Find a DumaBuy rider'), findsNothing);
+  });
+
+  testWidgets('an order for later says from when a rider can be asked for',
+      (tester) async {
+    // Within the last half hour the API calls it approaching, and still refuses.
+    for (final timing in ['upcoming', 'approaching']) {
+      final later = order('CCC', 'ready', schedule: {
+        'scheduled_for': '2026-12-26T10:00:00Z',
+        'preparation_due_at': '2026-12-26T09:00:00Z',
+        'timing': timing,
+      });
+      await open(tester, {
+        'GET $_openQuery': data([later]),
+        'GET $_path/REFCCC': {'data': later},
+      });
+      await tap(tester, tab('Ready'));
+      await tap(tester, find.text('Arrange delivery'));
+      expect(find.textContaining('You can ask for a DumaBuy rider from'),
+          findsOneWidget, reason: timing);
+      expect(find.text('Find a DumaBuy rider'), findsNothing, reason: timing);
+      expect(find.text('Deliver it ourselves'), findsOneWidget, reason: timing);
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('with a rider coming there is nothing more to press',
+      (tester) async {
+    await open(tester, {
+      'GET $_openQuery': data([order('CCC', 'ready')]),
+      'GET $_path/REFCCC': {'data': order('CCC', 'ready')},
+      'GET $_path/REFCCC/delivery': carried('rider_assigned', 'to_restaurant',
+          more: {'pickup_code': '1749'}),
+    });
+    await tap(tester, tab('Ready'));
+    await tap(tester, find.text('CCC · Thoko'));
+    expect(find.text('Chikondi is delivering this order'), findsOneWidget);
+    expect(find.textContaining('nothing more to press'), findsOneWidget);
+    expect(find.text('Deliver it ourselves'), findsNothing);
+  });
 
   testWidgets('food that comes back ends the order as the rider said',
       (tester) async {
@@ -366,7 +433,7 @@ void main() {
     await tap(tester, find.text('EEE · Thoko'));
     expect(find.textContaining('“Changed their mind”'), findsOneWidget);
     // It can't be delivered any more.
-    expect(find.text('Delivered'), findsNothing);
+    expect(find.text('Mark delivered'), findsNothing);
     expect(find.text('Delivered, without the code'), findsNothing);
 
     await tap(tester, find.text('The food is back'));
@@ -389,7 +456,7 @@ void main() {
     await tap(tester, tab('Kitchen'));
     await tap(tester, find.text('BBB · Thoko'));
     expect(find.text('DumaBuy rider'), findsOneWidget);
-    expect(find.text('Find a rider'), findsNothing);
+    expect(find.text('Find a DumaBuy rider'), findsNothing);
   });
 
   testWidgets('past orders come the latest first', (tester) async {

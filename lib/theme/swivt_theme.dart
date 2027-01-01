@@ -6,8 +6,8 @@ class SwivtColors {
   SwivtColors._();
 
   static const ink = Color(0xFF1C1A17);
-  static const text2 = Color(0xFF57524B);
-  static const text3 = Color(0xFF77716A);
+  static const text2 = Color(0xFF45403A);
+  static const text3 = Color(0xFF524D46);
 
   /// Page canvas.
   static const surface = Color(0xFFF7F6F3);
@@ -17,9 +17,9 @@ class SwivtColors {
   static const card = Colors.white;
   static const sidebar = Color(0xFFFBFAF8);
 
-  /// Hairlines: ink at 9% and 16%.
-  static const line = Color(0x171C1A17);
-  static const lineStrong = Color(0x291C1A17);
+  /// Card edges, and the edges of buttons and fields, which must be easy to see.
+  static const line = Color(0x241C1A17);
+  static const lineStrong = Color(0x8C1C1A17);
 
   /// Primary buttons are ink, not orange.
   static const action = ink;
@@ -27,36 +27,39 @@ class SwivtColors {
 
   /// Brand orange: the current bar, the logo, small markers only.
   static const accent = Color(0xFFFF6B00);
-  static const accentInk = Color(0xFFC2410C);
-  static const accentSoft = Color(0xFFFFF1E6);
+  static const accentInk = Color(0xFF8A2F06);
+  static const accentSoft = Color(0xFFFFE6D3);
 
-  static const positive = Color(0xFF16A34A);
-  static const positiveText = Color(0xFF15803D);
-  static const negative = Color(0xFFDC2626);
+  /// Chart bars that carry figures.
+  static const chart = Color(0xFFC2410C);
 
-  // Status labels.
-  static const goodText = Color(0xFF24805A);
-  static const goodBg = Color(0xFFEAF5EE);
-  static const waitingText = Color(0xFFA77937);
-  static const waitingBg = Color(0xFFFFF4E2);
+  static const positive = Color(0xFF0B5132);
+  static const positiveText = Color(0xFF0B5132);
+  static const negative = Color(0xFF9B1C13);
+
+  // Status labels: at least 7:1, for older eyes.
+  static const goodText = Color(0xFF0B5132);
+  static const goodBg = Color(0xFFD5F0E0);
+  static const waitingText = Color(0xFF633A00);
+  static const waitingBg = Color(0xFFFFE9C2);
 
   /// Sentences on [waitingBg], which need more contrast than a label.
-  static const noticeText = Color(0xFF7A5418);
+  static const noticeText = Color(0xFF633A00);
 
   // Chart bars.
   static const bar = Color(0xFFD9D5CE);
   static const barHover = Color(0xFFC4BFB6);
 }
 
-/// Corner radii from the web redesign: cards 12, controls 8, ticket stubs 4,
-/// dialogs 16.
+/// Corner radii, from the Material 3 scale: cards 20, controls 16, ticket
+/// stubs 4, dialogs 28.
 class SwivtRadius {
   SwivtRadius._();
 
-  static const card = 12.0;
-  static const control = 8.0;
+  static const card = 20.0;
+  static const control = 16.0;
   static const ticket = 4.0;
-  static const dialog = 16.0;
+  static const dialog = 28.0;
 }
 
 /// The bundled fonts are variable fonts, so the weight is applied both as a
@@ -145,7 +148,7 @@ ThemeData buildSwivtTheme() {
         color: SwivtColors.ink,
         borderRadius: BorderRadius.circular(6),
       ),
-      textStyle: sans(12, color: Colors.white),
+      textStyle: sans(16, color: Colors.white),
     ),
   );
 }

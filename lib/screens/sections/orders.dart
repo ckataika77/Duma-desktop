@@ -45,7 +45,16 @@ String orderStatusText(Json o) => switch (o['status']) {
     };
 
 Widget _status(Json o) => StatusLabel(orderStatusText(o),
-    good: _completed(o) || o['status'] == 'ready');
+    good: _completed(o) || o['status'] == 'ready',
+    icon: switch (o['status']) {
+      'pending' => LucideIcons.bellRing,
+      'accepted' => LucideIcons.clipboardCheck,
+      'preparing' => LucideIcons.cookingPot,
+      'ready' => LucideIcons.packageCheck,
+      'picked_up' when _delivery(o) => LucideIcons.bike,
+      'rejected' || 'cancelled' || 'delivery_failed' => LucideIcons.circleX,
+      _ => LucideIcons.circleCheck,
+    });
 
 const _affected = {
   'branch_unavailable': 'the branch is off',
@@ -61,15 +70,11 @@ String? _trouble(Json o) => switch ((o['schedule'] as Map?)?['affected']) {
       _ => null,
     };
 
-/// Counts items, not lines.
-int _items(Json o) => (o['lines'] as List)
-    .fold(0, (n, l) => n + ((l as Map)['quantity'] as int));
-
 /// What moves an order on: its button, the API's name for it, and what is said
 /// afterwards. Null when this member can't, or there is nothing next.
 (String, String, String)? _next(Json o, MyRestaurant r) => switch (o['status']) {
       'pending' when r.can(Can.manageOrders) => (
-          'Accept',
+          'Accept order',
           'accept',
           'Order accepted'
         ),
@@ -84,22 +89,47 @@ int _items(Json o) => (o['lines'] as List)
           'Order ready'
         ),
       'ready' when _delivery(o) && r.can(Can.dispatchOrders) => (
-          'Send out',
+          'Deliver it ourselves',
           'hand-over',
           'Order on its way'
         ),
       'ready' when !_delivery(o) && r.can(Can.manageOrders) => (
-          'Collected',
+          'Mark collected',
           'hand-over',
           'Order collected'
         ),
       'picked_up' when _delivery(o) && r.can(Can.dispatchOrders) => (
-          'Delivered',
+          'Mark delivered',
           'deliver',
           'Order delivered'
         ),
       _ => null,
     };
+
+/// Asks before a step that finishes the order, which can't be taken back. The
+/// steps before that are done all day, so they don't ask.
+Future<bool> _sure(
+    BuildContext context, Json o, (String, String, String) next) async {
+  final delivery = _delivery(o);
+  if (next.$2 == 'hand-over' && delivery) {
+    // The one that surprised people: no rider can be asked for after it.
+    return confirm(context,
+        title: 'Deliver this order yourselves?',
+        text:
+            'Your own staff take it to the customer. No DumaBuy rider will come, and you can’t ask for one afterwards.',
+        action: 'Yes, we deliver it',
+        keep: 'Go back');
+  }
+  if (next.$2 == 'deliver' || next.$2 == 'hand-over') {
+    return confirm(context,
+        title:
+            'Was order ${o['display_code']} ${delivery ? 'delivered' : 'collected'}?',
+        text: 'This finishes the order and can’t be undone.',
+        action: next.$1,
+        keep: 'Not yet');
+  }
+  return true;
+}
 
 /// Moves the order on. When that finishes a cash order, asks for the cash. When
 /// a DumaBuy rider has the order, asks why the restaurant does their step.
@@ -167,15 +197,18 @@ Future<bool> _recordCash(BuildContext context, String path, Json order) {
 
 /// The orders of the branch being worked at.
 class OrdersPage extends StatefulWidget {
-  const OrdersPage({super.key, required this.restaurant});
+  const OrdersPage({super.key, required this.restaurant, this.tab = 'New'});
   final MyRestaurant restaurant;
+
+  /// The tab to begin on.
+  final String tab;
 
   @override
   State<OrdersPage> createState() => _OrdersPageState();
 }
 
 class _OrdersPageState extends State<OrdersPage> {
-  String _tab = 'New';
+  late String _tab = widget.tab;
   String? _reference;
 
   Future<List<Json>> _load(Session session, String path) async {
@@ -270,6 +303,14 @@ class _OrdersPageState extends State<OrdersPage> {
                 'Later',
                 'Past',
               ],
+              icons: const {
+                'New': LucideIcons.bellRing,
+                'Kitchen': LucideIcons.cookingPot,
+                'Ready': LucideIcons.packageCheck,
+                'On the way': LucideIcons.bike,
+                'Later': LucideIcons.calendarClock,
+                'Past': LucideIcons.history,
+              },
               counts: counts,
               active: _tab,
               onSelect: (t) => setState(() => _tab = t),
@@ -278,7 +319,7 @@ class _OrdersPageState extends State<OrdersPage> {
             if (_tab == 'Past')
               _PastOrders(path, open)
             else
-              RowsPanel(
+              _Cards(
                 empty: switch (_tab) {
                   'New' =>
                     'No new orders. They show here by themselves when they come in.',
@@ -294,10 +335,21 @@ class _OrdersPageState extends State<OrdersPage> {
                         o,
                         onTap: () => open(o),
                         action: switch (_next(o, widget.restaurant)) {
+                          // Who delivers it is chosen on its own page, where
+                          // it shows whether a rider is coming.
+                          final next? when next.$2 == 'hand-over' &&
+                                _delivery(o) =>
+                            PrimaryAction(
+                                label: 'Arrange delivery',
+                                icon: LucideIcons.arrowRight,
+                                trailingIcon: true,
+                                onTap: () => open(o)),
                           // Preparing days early is a slip, so it takes
                           // opening the order.
-                          final next? when _tab != 'Later' => OutlineAction(
+                          final next? when _tab != 'Later' => _StepButton(
+                              key: ValueKey((o['reference'], next.$2)),
                               label: next.$1,
+                              sure: () => _sure(context, o, next),
                               onTap: () async {
                                 await _moveOn(context, widget.restaurant, path,
                                     o, next);
@@ -317,15 +369,19 @@ class _OrdersPageState extends State<OrdersPage> {
 }
 
 String _time(Json o) => switch (o['schedule'] as Map?) {
-      final s? => whenText(s['scheduled_for']),
-      _ => whenText(o['placed_at']),
+      final s? => whenShort(s['scheduled_for']),
+      _ => whenShort(o['placed_at']),
     };
 
+/// An order as a card: what it is, what is in it, and the one next step.
 class _OrderRow extends StatelessWidget {
   const _OrderRow(this.order, {required this.onTap, this.action});
   final Json order;
   final VoidCallback onTap;
   final Widget? action;
+
+  /// How many different things are named before the rest are only counted.
+  static const _named = 4;
 
   @override
   Widget build(BuildContext context) {
@@ -333,34 +389,156 @@ class _OrderRow extends StatelessWidget {
     final schedule = o['schedule'] as Map?;
     final name = (o['contact'] as Map?)?['display_name'] as String?;
     final timing = schedule?['timing'];
-    final count = _items(o);
-    return LiveRow(
-      leading: Icon(_delivery(o) ? LucideIcons.bike : LucideIcons.shoppingBag,
-          size: 18, color: SwivtColors.text3),
-      title: [o['display_code'], name].nonNulls.join(' · '),
-      subtitle: [
-        _delivery(o) ? 'Delivery' : 'Pickup',
-        schedule == null
-            ? 'placed ${_time(o)}'
-            : 'for ${_time(o)}, start by ${whenText(schedule['preparation_due_at'])}',
-        '$count ${count == 1 ? 'item' : 'items'}: ${[
-          for (final l in (o['lines'] as List).cast<Json>())
-            '${l['quantity']} × ${(l['item'] as Map)['name']}',
-        ].join(', ')}',
-      ].join(' · '),
-      trailing: [
-        if (o['total_minor'] case final int total)
-          Text(moneyText(total), style: sans(13, tabular: true)),
-        if (timing == 'overdue')
-          const StatusLabel('Late', good: false)
-        else if (timing == 'due' && o['status'] == 'accepted')
-          const StatusLabel('Start now', good: false),
-        _status(o),
-        ?action,
-      ],
-      onTap: onTap,
+    final lines = (o['lines'] as List).cast<Json>();
+    final rest = lines
+        .skip(_named)
+        .fold(0, (n, l) => n + (l['quantity'] as int));
+    return Panel(
+      child: Semantics(
+        button: true,
+        child: Tap(
+          onTap: onTap,
+          hoverColor: SwivtColors.sidebar,
+          padding: const EdgeInsets.all(24),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              IconBadge(
+                  _delivery(o) ? LucideIcons.bike : LucideIcons.shoppingBag),
+              const SizedBox(width: 20),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text([o['display_code'], name].nonNulls.join(' · '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: sans(22, weight: FontWeight.w600)),
+                    const SizedBox(height: 4),
+                    Text(
+                        [
+                          _delivery(o) ? 'Delivery' : 'Pickup',
+                          schedule == null
+                              ? 'placed ${_time(o)}'
+                              : 'for ${_time(o)}, start by ${whenShort(schedule['preparation_due_at'])}',
+                        ].join(', '),
+                        style: sans(16, color: SwivtColors.text3)),
+                    const SizedBox(height: 14),
+                    for (final l in lines.take(_named))
+                      Text('${l['quantity']} × ${(l['item'] as Map)['name']}',
+                          style: sans(18, height: 1.5)),
+                    if (rest > 0)
+                      Text('and $rest more',
+                          style: sans(16, color: SwivtColors.text3)),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 20),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  if (o['total_minor'] case final int total) ...[
+                    Text(moneyText(total),
+                        style:
+                            sans(22, weight: FontWeight.w600, tabular: true)),
+                    const SizedBox(height: 10),
+                  ],
+                  if (timing == 'overdue') ...[
+                    const StatusLabel('Late',
+                        good: false, icon: LucideIcons.triangleAlert),
+                    const SizedBox(height: 8),
+                  ] else if (timing == 'due' && o['status'] == 'accepted') ...[
+                    const StatusLabel('Start now',
+                        good: false, icon: LucideIcons.clockAlert),
+                    const SizedBox(height: 8),
+                  ],
+                  _status(o),
+                  const SizedBox(height: 20),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      OutlineAction(label: 'See details', onTap: onTap),
+                      if (action != null) ...[
+                        const SizedBox(width: 12),
+                        action!,
+                      ],
+                    ],
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
+}
+
+/// Orders under each other, or [empty] when there are none.
+class _Cards extends StatelessWidget {
+  const _Cards({required this.rows, required this.empty});
+  final List<Widget> rows;
+  final String empty;
+
+  @override
+  Widget build(BuildContext context) => rows.isEmpty
+      ? Panel(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 48),
+          child: Column(children: [
+            const IconBadge(LucideIcons.circleCheck,
+                color: SwivtColors.goodText,
+                background: SwivtColors.goodBg,
+                size: 72),
+            const SizedBox(height: 16),
+            Text(empty, textAlign: TextAlign.center, style: sans(18)),
+          ]),
+        )
+      : Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (i, row) in rows.indexed) ...[
+              if (i > 0) const SizedBox(height: 16),
+              row,
+            ],
+          ],
+        );
+}
+
+/// The button that moves an order on. Says it is saving until that is done.
+class _StepButton extends StatefulWidget {
+  const _StepButton(
+      {super.key,
+      required this.label,
+      required this.sure,
+      required this.onTap});
+  final String label;
+
+  /// Asks first, when the step needs it.
+  final Future<bool> Function() sure;
+  final Future<void> Function() onTap;
+
+  @override
+  State<_StepButton> createState() => _StepButtonState();
+}
+
+class _StepButtonState extends State<_StepButton> {
+  bool _busy = false;
+
+  Future<void> _run() async {
+    if (_busy || !await widget.sure() || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await widget.onTap();
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => PrimaryAction(
+      label: _busy ? 'Saving…' : widget.label,
+      icon: _busy ? LucideIcons.hourglass : LucideIcons.check,
+      onTap: _run);
 }
 
 /// Finished orders, the latest first. The API gives the oldest first, so this
@@ -397,7 +575,7 @@ class _PastOrdersState extends State<_PastOrders> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            RowsPanel(empty: 'No finished orders yet.', rows: [
+            _Cards(empty: 'No finished orders yet.', rows: [
               for (final o in orders)
                 _OrderRow(o, onTap: () => widget.onOpen(o)),
             ]),
@@ -517,6 +695,16 @@ class _OrderDetail extends StatelessWidget {
           await reload();
         }
 
+        // Beside asking for a rider, not among the other buttons.
+        final choosing = next?.$2 == 'hand-over' && _delivery(o) && !riderStep;
+        Widget stepButton((String, String, String) next) => _StepButton(
+            label: next.$1,
+            sure: () => _sure(context, o, next),
+            onTap: () async {
+              await _moveOn(context, r, path, o, next);
+              await reload();
+            });
+
         final schedule = o['schedule'] as Map?;
         final contact = o['contact'] as Map? ?? const {};
         final to = o['delivery'] as Map?;
@@ -579,6 +767,13 @@ class _OrderDetail extends StatelessWidget {
               InlineNotice('The customer says: $note'),
               const SizedBox(height: 16),
             ],
+            if (delivery != null && r.can(Can.dispatchOrders))
+              DeliveryGuide(
+                  path: '$path/$reference',
+                  order: o,
+                  delivery: delivery,
+                  reload: reload,
+                  ourselves: choosing ? stepButton(next!) : null),
             Buttons([
               if (next != null && riderStep && !comesBack)
                 OutlineAction(
@@ -589,14 +784,8 @@ class _OrderDetail extends StatelessWidget {
                       await _moveOn(context, r, path, o, next);
                       await reload();
                     })
-              else if (next != null && !riderStep)
-                PrimaryAction(
-                    label: next.$1,
-                    icon: LucideIcons.check,
-                    onTap: () async {
-                      await _moveOn(context, r, path, o, next);
-                      await reload();
-                    }),
+              else if (next != null && !riderStep && !choosing)
+                stepButton(next),
               if (status == 'pending' && r.can(Can.manageOrders))
                 OutlineAction(
                     label: 'Reject',
@@ -651,10 +840,10 @@ class _Lines extends StatelessWidget {
           child: Row(children: [
             Expanded(
                 child: Text(label,
-                    style: sans(13,
+                    style: sans(16,
                         color: strong ? SwivtColors.ink : SwivtColors.text3))),
             Text(moneyText(minor),
-                style: sans(strong ? 15 : 13,
+                style: sans(strong ? 20 : 16,
                     weight: strong ? FontWeight.w500 : FontWeight.w400,
                     tabular: true)),
           ]),
@@ -675,7 +864,7 @@ class _Lines extends StatelessWidget {
           ],
           trailing: [
             if (l['line_total_minor'] case final int total)
-              Text(moneyText(total), style: sans(13, tabular: true)),
+              Text(moneyText(total), style: sans(16, tabular: true)),
           ],
         ),
       if (order['total_minor'] case final int total)
@@ -802,12 +991,20 @@ class _Timeline extends StatelessWidget {
       );
 }
 
-/// Today's work at the branch, for the overview.
+/// What waits at the branch now, for the overview: new orders above all.
 class OrdersAtAGlance extends StatelessWidget {
   const OrdersAtAGlance(
       {super.key, required this.restaurant, required this.onOpen});
   final MyRestaurant restaurant;
-  final VoidCallback onOpen;
+
+  /// Opens a tab of Orders.
+  final ValueChanged<String> onOpen;
+
+  static const skeleton = [
+    Bone(height: 128),
+    SizedBox(height: 16),
+    SkeletonFigures(3),
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -815,40 +1012,91 @@ class OrdersAtAGlance extends StatelessWidget {
     final branch = session.branch;
     if (branch == null) return const SizedBox();
     final path = ordersPath(restaurant, branch['id'] as int);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        PartHeading('Orders at ${branch['name']}', actions: [
-          OutlineAction(label: 'See orders', onTap: onOpen),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 32),
+      child: ApiView(
+        key: ValueKey(path),
+        every: ordersEvery,
+        skeleton: skeleton,
+        load: () => Future.wait([
+          session.count('$path?status[]=pending'),
+          session.count('$path?status[]=accepted&status[]=preparing'),
+          session.count('$path?status[]=ready'),
+          session.call('GET', '$path/schedule-summary').then((r) =>
+              switch (r['data']) {
+                final Map d =>
+                  (d['upcoming'] as int) + (d['approaching'] as int),
+                _ => 0,
+              }),
         ]),
-        ApiView(
-          key: ValueKey(path),
-          every: ordersEvery,
-          skeleton: const [SkeletonFigures(4)],
-          load: () => Future.wait([
-            session.count('$path?status[]=pending'),
-            session.count('$path?status[]=accepted&status[]=preparing'),
-            session.count('$path?status[]=ready'),
-            session.call('GET', '$path/schedule-summary').then((r) =>
-                switch (r['data']) {
-                  final Map d => (d['upcoming'] as int) +
-                      (d['approaching'] as int),
-                  _ => 0,
-                }),
-          ]),
-          builder: (context, counts, _) {
-            final [fresh, kitchen, ready, later] = counts;
-            return Figures([
-              Figure('New', '$fresh', 'waiting for an answer', onOpen),
-              Figure('In the kitchen', '$kitchen', 'accepted or being prepared',
-                  onOpen),
-              Figure('Ready', '$ready', 'waiting to leave', onOpen),
-              Figure('For later', '$later', 'scheduled, not started', onOpen),
-            ]);
-          },
+        builder: (context, counts, _) {
+          final [fresh, kitchen, ready, later] = counts;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _NewOrders(fresh, () => onOpen('New')),
+              const SizedBox(height: 16),
+              Figures([
+                Figure('In the kitchen', '$kitchen', 'to prepare',
+                    () => onOpen('Kitchen'),
+                    icon: LucideIcons.cookingPot),
+                Figure('Ready', '$ready', 'waiting to leave',
+                    () => onOpen('Ready'),
+                    icon: LucideIcons.packageCheck),
+                Figure('For later', '$later', 'scheduled',
+                    () => onOpen('Later'),
+                    icon: LucideIcons.calendarClock),
+              ]),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// The first thing on the overview: whether customers wait for an answer.
+class _NewOrders extends StatelessWidget {
+  const _NewOrders(this.count, this.onOpen);
+  final int count;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final waiting = count > 0;
+    final ink = waiting ? SwivtColors.accentInk : SwivtColors.goodText;
+    return Semantics(
+      button: true,
+      child: Tap(
+        onTap: onOpen,
+        color: waiting ? SwivtColors.accentSoft : SwivtColors.goodBg,
+        radius: SwivtRadius.dialog,
+        padding: const EdgeInsets.all(28),
+        child: Row(
+          children: [
+            IconBadge(waiting ? LucideIcons.bellRing : LucideIcons.circleCheck,
+                color: Colors.white, background: ink, size: 72),
+            const SizedBox(width: 24),
+            Expanded(
+              child: Text(
+                  switch (count) {
+                    0 => 'No new orders waiting',
+                    1 => '1 new order waiting',
+                    _ => '$count new orders waiting',
+                  },
+                  style: sans(34, weight: FontWeight.w600, height: 1.2)),
+            ),
+            if (waiting) ...[
+              const SizedBox(width: 24),
+              PrimaryAction(
+                  label: 'Answer now',
+                  icon: LucideIcons.arrowRight,
+                  trailingIcon: true,
+                  onTap: onOpen),
+            ],
+          ],
         ),
-        const SizedBox(height: 28),
-      ],
+      ),
     );
   }
 }

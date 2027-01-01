@@ -177,11 +177,23 @@ class _Institution extends StatelessWidget {
 
     Widget membership(bool to, String label, String done) => OutlineAction(
           label: label,
-          onTap: () => act(context, () async {
-            final reply = await session.call(
-                'PATCH', '$path/exclusivity', {'exclusive_membership': to});
-            onChanged(reply['data'] as Json);
-          }, done: done),
+          onTap: () async {
+            if (!await confirm(context,
+                title: to ? 'Make membership exclusive?' : 'Make membership open?',
+                text: to
+                    ? 'Members can’t belong to another exclusive institution.'
+                    : 'Members can belong to other institutions too.',
+                action: 'Change it',
+                keep: 'Keep as it is')) {
+              return;
+            }
+            if (!context.mounted) return;
+            await act(context, () async {
+              final reply = await session.call(
+                  'PATCH', '$path/exclusivity', {'exclusive_membership': to});
+              onChanged(reply['data'] as Json);
+            }, done: done);
+          },
         );
 
     return Column(
@@ -290,9 +302,21 @@ class _RemoveMemberState extends State<_RemoveMember> with ApiForm {
           FormSubmit(
             label: 'Remove member',
             busy: busy,
-            onPressed: () => send(() => SessionScope.read(context).call(
-                'DELETE',
-                '${widget.path}/members/${int.parse(_member.text)}')),
+            onPressed: () async {
+              if (!formKey.currentState!.validate()) return;
+              final number = int.parse(_member.text);
+              if (!await confirm(context,
+                  title: 'Remove member $number?',
+                  text:
+                      'They lose access straight away. Check the number, as their name isn’t shown here.',
+                  action: 'Remove',
+                  keep: 'Keep them')) {
+                return;
+              }
+              if (!context.mounted) return;
+              await send(() => SessionScope.read(context)
+                  .call('DELETE', '${widget.path}/members/$number'));
+            },
           ),
         ],
       );

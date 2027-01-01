@@ -110,13 +110,20 @@ void main() {
       (Workspace.catering, ['caterer'], null),
     ]) {
       await open(tester, roles: roles, work: work);
-      for (final (_, links) in sections[workspace]!) {
-        for (final link in links) {
-          await tap(tester, nav(link.name));
-          expect(tester.takeException(), isNull, reason: link.name);
-          if (link.soon case (final title, _)) {
-            expect(find.text(title), findsOneWidget);
-          }
+      final links = [for (final (_, all) in sections[workspace]!) ...all];
+      final works = links.where((l) => l.soon == null);
+      for (final link in works) {
+        await tap(tester, nav(link.name));
+        expect(tester.takeException(), isNull, reason: link.name);
+      }
+      if (works.isEmpty) {
+        // Nothing works here yet, so the page itself says so.
+        await tap(tester, nav(links.first.name));
+        expect(find.text(links.first.soon!.$1), findsOneWidget);
+      } else {
+        await tap(tester, nav('Coming soon'));
+        for (final link in links.where((l) => l.soon != null)) {
+          expect(find.text(link.soon!.$2), findsOneWidget);
         }
       }
       await tap(tester, nav('Settings'));
@@ -266,6 +273,7 @@ void main() {
     expect(find.text('Activate'), findsOneWidget);
 
     await tap(tester, find.text('Make exclusive'));
+    await tap(tester, find.text('Change it'));
     expect(find.text('Make open'), findsOneWidget);
 
     await tap(tester, find.text('Add manager'));
@@ -276,6 +284,7 @@ void main() {
     await tap(tester, find.text('Remove member'));
     await tester.enterText(input('Membership number'), '77');
     await tap(tester, find.widgetWithText(FormSubmit, 'Remove member'));
+    await tap(tester, find.text('Remove'));
     expect(api.sent.map((s) => s.$1),
         contains('DELETE admin/institutions/4/members/77'));
   });

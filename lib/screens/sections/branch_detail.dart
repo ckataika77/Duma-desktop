@@ -283,6 +283,14 @@ class _SpecialDays extends StatelessWidget {
                     if (canManage)
                       IconAction(LucideIcons.trash2,
                           'Go back to the weekly hours', () async {
+                        if (!await confirm(context,
+                            title: 'Remove this special day?',
+                            text: 'On ${dayText(DateTime.parse(d['date'] as String))} the branch goes back to its weekly hours, and may be open.',
+                            action: 'Remove special day',
+                            keep: 'Keep it')) {
+                          return;
+                        }
+                        if (!context.mounted) return;
                         if (await act(
                             context,
                             () => session.call(

@@ -36,13 +36,13 @@ class _DeliveryFigures extends StatelessWidget {
             final [riders, active, alerts, open, proposed] = counts;
             return Figures([
               Figure('New riders', '$riders', 'to review',
-                  () => onNavigate('Riders')),
+                  () => onNavigate('Riders'), icon: LucideIcons.userPlus),
               Figure('Deliveries', '$active', 'under way',
-                  () => onNavigate('Deliveries')),
+                  () => onNavigate('Deliveries'), icon: LucideIcons.route),
               Figure('Delivery alerts', '$alerts', 'still open',
-                  () => onNavigate('Delivery alerts')),
+                  () => onNavigate('Delivery alerts'), icon: LucideIcons.siren),
               Figure('Rider cases', '${open + proposed}',
-                  'to decide or approve', () => onNavigate('Rider cases')),
+                  'to decide or approve', () => onNavigate('Rider cases'), icon: LucideIcons.scale),
             ]);
           },
         ),
@@ -85,23 +85,23 @@ class OperationsOverview extends StatelessWidget {
           children: [
             Figures([
               Figure('Restaurants', '$active', 'active, out of $all',
-                  () => onNavigate('Restaurants')),
+                  () => onNavigate('Restaurants'), icon: LucideIcons.store),
               Figure('Applications', '$waiting', 'waiting for you',
-                  () => onNavigate('Applications')),
+                  () => onNavigate('Applications'), icon: LucideIcons.badgeCheck),
               Figure('Sent back', '$sentBack', 'waiting for the applicant',
-                  () => onNavigate('Applications')),
+                  () => onNavigate('Applications'), icon: LucideIcons.undo2),
             ]),
             const SizedBox(height: 28),
             const PartHeading('Money that needs you'),
             Figures([
               Figure('Alerts', '$alerts', 'still open',
-                  () => onNavigate('Alerts')),
+                  () => onNavigate('Alerts'), icon: LucideIcons.bell),
               Figure('Payments', '$payments', 'to check',
-                  () => onNavigate('Payments')),
+                  () => onNavigate('Payments'), icon: LucideIcons.walletCards),
               Figure('Refunds', '$refunds', 'to decide or approve',
-                  () => onNavigate('Refunds')),
+                  () => onNavigate('Refunds'), icon: LucideIcons.undo2),
               Figure('Unmatched money', '$unmatched', 'to settle',
-                  () => onNavigate('Unmatched money')),
+                  () => onNavigate('Unmatched money'), icon: LucideIcons.circleQuestionMark),
             ]),
             const SizedBox(height: 28),
             _DeliveryFigures(onNavigate),
@@ -132,7 +132,7 @@ class OperationsRestaurants extends StatelessWidget {
           final unplaced = r['branches_without_coordinates_count'] as int? ?? 0;
           return LiveRow(
             leading: const Icon(LucideIcons.store,
-                size: 18, color: SwivtColors.text3),
+                size: 22, color: SwivtColors.text3),
             title: r['name'] as String,
             subtitle: [
               '$branches ${branches == 1 ? 'branch' : 'branches'}',
@@ -338,7 +338,7 @@ class _Restaurant extends StatelessWidget {
             ]),
             if (about.isNotEmpty) ...[
               const SizedBox(height: 8),
-              Text(about, style: sans(14, color: SwivtColors.text3)),
+              Text(about, style: sans(17, color: SwivtColors.text3)),
             ],
             const SizedBox(height: 28),
             RowsPanel(rows: [
@@ -464,10 +464,21 @@ class _Restaurant extends StatelessWidget {
           ),
           OutlineAction(
             label: 'Lift hold',
-            onTap: () => act(
-                context,
-                () => session.call('DELETE', '$path/branches/${b['id']}/hold'),
-                done: '${b['name']} is not on hold'),
+            onTap: () async {
+              if (!await confirm(context,
+                  title: 'Lift the hold on ${b['name']}?',
+                  text: 'It can take orders again at once.',
+                  action: 'Lift hold',
+                  keep: 'Keep as it is')) {
+                return;
+              }
+              if (!context.mounted) return;
+              await act(
+                  context,
+                  () =>
+                      session.call('DELETE', '$path/branches/${b['id']}/hold'),
+                  done: '${b['name']} is not on hold');
+            },
           ),
         ],
       );

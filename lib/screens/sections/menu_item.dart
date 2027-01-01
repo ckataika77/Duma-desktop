@@ -63,7 +63,7 @@ class MenuPhoto extends StatelessWidget {
         color: SwivtColors.raised,
         child: item['image'] == null
             ? const Icon(LucideIcons.utensilsCrossed,
-                size: 16, color: SwivtColors.text3)
+                size: 20, color: SwivtColors.text3)
             : Image.network(
                 // The version makes a replaced photo load again.
                 '${session.api.baseUrl}/api/v1/$path/image?v=${item['version']}',
@@ -133,7 +133,7 @@ class PricedList extends StatelessWidget {
         children: [
           Text(label,
               style:
-                  sans(13, weight: FontWeight.w500, color: SwivtColors.text2)),
+                  sans(16, weight: FontWeight.w500, color: SwivtColors.text2)),
           const SizedBox(height: 8),
           for (final r in rows)
             Padding(
@@ -196,7 +196,21 @@ class PricedList extends StatelessWidget {
                         'Remove',
                         rows.length == 1
                             ? null
-                            : () {
+                            : () async {
+                                final name = r.name.text.trim();
+                                if (name.isNotEmpty ||
+                                    r.price.text.trim().isNotEmpty) {
+                                  if (!await confirm(context,
+                                      title:
+                                          'Remove ${name.isEmpty ? 'this one' : name}?',
+                                      text:
+                                          'Customers won’t see this change until you save.',
+                                      action: 'Remove',
+                                      keep: 'Keep it')) {
+                                    return;
+                                  }
+                                  if (!context.mounted) return;
+                                }
                                 rows.remove(r);
                                 if (hasDefault && r.isDefault) {
                                   rows.first.isDefault = true;
@@ -210,7 +224,7 @@ class PricedList extends StatelessWidget {
           TextAction(
             label: addLabel,
             icon: LucideIcons.plus,
-            size: 13,
+            size: 16,
             onTap: () {
               rows.add(PricedFields());
               onChanged();
@@ -339,12 +353,12 @@ class _PhotoField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final photo = this.photo;
-    const empty = Icon(LucideIcons.image, size: 18, color: SwivtColors.text3);
+    const empty = Icon(LucideIcons.image, size: 22, color: SwivtColors.text3);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text('Photo (optional)',
-            style: sans(13, weight: FontWeight.w500, color: SwivtColors.text2)),
+            style: sans(16, weight: FontWeight.w500, color: SwivtColors.text2)),
         const SizedBox(height: 8),
         Row(
           children: [
@@ -367,7 +381,7 @@ class _PhotoField extends StatelessWidget {
               child: Text(photo?.name ?? _photoRules,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: sans(13, color: SwivtColors.text3, height: 1.4)),
+                  style: sans(16, color: SwivtColors.text3, height: 1.4)),
             ),
             const SizedBox(width: 12),
             OutlineAction(
@@ -420,7 +434,7 @@ class _MenuItemEditorState extends State<MenuItemEditor> {
           child: TextAction(
               label: 'All items',
               icon: LucideIcons.cornerUpLeft,
-              size: 13,
+              size: 16,
               onTap: widget.onBack),
         ),
         const SizedBox(height: 14),
@@ -488,7 +502,17 @@ class _MenuItemEditorState extends State<MenuItemEditor> {
           if (canEdit && status == 'published')
             OutlineAction(
                 label: 'Take off the menu',
-                onTap: () => step('archive', 'Taken off the menu')),
+                onTap: () async {
+                  if (!await confirm(context,
+                      title: 'Take ${item['name']} off the menu?',
+                      text: 'Customers can’t order it at any branch until you put it back.',
+                      action: 'Take it off',
+                      keep: 'Keep it on')) {
+                    return;
+                  }
+                  if (!context.mounted) return;
+                  await step('archive', 'Taken off the menu');
+                }),
           if (canEdit && status != 'published')
             PrimaryAction(
                 label: 'Put on the menu',
@@ -520,9 +544,20 @@ class _MenuItemEditorState extends State<MenuItemEditor> {
                 if (item['image'] != null)
                   OutlineAction(
                     label: 'Remove',
-                    onTap: () => run(
-                        () => _version.change(session, 'DELETE', '$path/image'),
-                        'Photo removed'),
+                    onTap: () async {
+                      if (!await confirm(context,
+                          title: 'Remove the photo?',
+                          text: 'To have it back you need to add it again.',
+                          action: 'Remove photo',
+                          keep: 'Keep photo')) {
+                        return;
+                      }
+                      if (!context.mounted) return;
+                      await run(
+                          () =>
+                              _version.change(session, 'DELETE', '$path/image'),
+                          'Photo removed');
+                    },
                   ),
               ],
             ],
@@ -586,7 +621,7 @@ class _MenuItemEditorState extends State<MenuItemEditor> {
           RowsPanel(rows: [
             for (final v in (item['variants'] as List).cast<Json>())
               LiveRow(title: v['name'] as String, trailing: [
-                Text(moneyText(v['price_minor'] as int), style: sans(13)),
+                Text(moneyText(v['price_minor'] as int), style: sans(16)),
               ]),
           ]),
       ],
@@ -649,7 +684,7 @@ class _DetailsFormState extends State<_DetailsForm> with ApiForm {
     return ProductForm(
       formKey: formKey,
       children: [
-        Text('Details', style: sans(15, weight: FontWeight.w500)),
+        Text('Details', style: sans(18, weight: FontWeight.w500)),
         SwivtInput(
             label: 'Name', controller: _name, validator: maxLength(120)),
         SwivtSelect(
@@ -754,7 +789,7 @@ class _ItemExtrasFormState extends State<_ItemExtrasForm> with ApiForm {
   Widget build(BuildContext context) => ProductForm(
         formKey: formKey,
         children: [
-          Text('Extras', style: sans(15, weight: FontWeight.w500)),
+          Text('Extras', style: sans(18, weight: FontWeight.w500)),
           if (widget.groups.isEmpty)
             const FormIntro('Add groups under the Extras tab first.')
           else ...[

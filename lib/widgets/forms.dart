@@ -53,7 +53,7 @@ class FormIntro extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Text(text,
-      style: sans(12, color: const Color(0xFF848079), height: 1.6));
+      style: sans(15, color: SwivtColors.text3, height: 1.6));
 }
 
 /// Form heading (`.product-form h2`).
@@ -63,7 +63,7 @@ class FormHeading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      Text(text, style: sans(20, weight: FontWeight.w500));
+      Text(text, style: sans(24, weight: FontWeight.w500));
 }
 
 /// Two fields side by side (`.form-two`).
@@ -93,7 +93,7 @@ class _Labelled extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(label,
-              style: sans(13, weight: FontWeight.w500, color: SwivtColors.text2)),
+              style: sans(16, weight: FontWeight.w500, color: SwivtColors.text2)),
           const SizedBox(height: 8),
           child,
         ],
@@ -101,24 +101,24 @@ class _Labelled extends StatelessWidget {
 }
 
 InputDecoration _decoration({String? hint, Widget? suffix}) {
-  OutlineInputBorder border(Color color) => OutlineInputBorder(
+  OutlineInputBorder border(Color color, [double width = 1]) => OutlineInputBorder(
         borderRadius: BorderRadius.circular(SwivtRadius.control),
-        borderSide: BorderSide(color: color),
+        borderSide: BorderSide(color: color, width: width),
       );
   return InputDecoration(
     isDense: true,
     hintText: hint,
-    hintStyle: sans(14, color: SwivtColors.text3),
+    hintStyle: sans(17, color: SwivtColors.text3),
     filled: true,
     fillColor: SwivtColors.card,
-    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-    constraints: const BoxConstraints(minHeight: 40),
+    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+    constraints: const BoxConstraints(minHeight: 52),
     border: border(SwivtColors.lineStrong),
     enabledBorder: border(SwivtColors.lineStrong),
-    focusedBorder: border(const Color(0x661C1A17)),
+    focusedBorder: border(SwivtColors.ink, 2),
     errorBorder: border(SwivtColors.negative.withValues(alpha: 0.6)),
     focusedErrorBorder: border(SwivtColors.negative),
-    errorStyle: sans(12, color: SwivtColors.negative),
+    errorStyle: sans(15, color: SwivtColors.negative),
     suffixIcon: suffix,
   );
 }
@@ -186,7 +186,7 @@ class _SwivtInputState extends State<SwivtInput> {
         inputFormatters: widget.numeric
             ? [FilteringTextInputFormatter.digitsOnly]
             : widget.formatters,
-        style: sans(14),
+        style: sans(17),
         decoration: _decoration(
           hint: widget.hint,
           suffix: widget.obscure
@@ -194,7 +194,7 @@ class _SwivtInputState extends State<SwivtInput> {
                   tooltip: _shown ? 'Hide password' : 'Show password',
                   onPressed: () => setState(() => _shown = !_shown),
                   icon: Icon(_shown ? LucideIcons.eyeOff : LucideIcons.eye,
-                      size: 16, color: SwivtColors.text3),
+                      size: 20, color: SwivtColors.text3),
                 )
               : widget.suffix,
         ),
@@ -231,7 +231,7 @@ class PlainInput extends StatelessWidget {
   Widget build(BuildContext context) => TextFormField(
         controller: controller,
         enabled: enabled,
-        style: sans(14),
+        style: sans(17),
         decoration: _decoration(hint: hint),
         validator: validator,
       );
@@ -260,15 +260,15 @@ class SwivtSelect extends StatelessWidget {
       child: DropdownButtonFormField<String>(
         initialValue: value,
         isExpanded: true,
-        style: sans(14),
+        style: sans(17),
         dropdownColor: Colors.white,
         borderRadius: BorderRadius.circular(SwivtRadius.control),
         icon: const Icon(LucideIcons.chevronDown,
-            size: 16, color: SwivtColors.text3),
+            size: 20, color: SwivtColors.text3),
         decoration: _decoration(),
         items: [
           for (final o in items)
-            DropdownMenuItem(value: o, child: Text(o, style: sans(14))),
+            DropdownMenuItem(value: o, child: Text(o, style: sans(17))),
         ],
         onChanged: (v) {
           if (v != null) onChanged(v);
@@ -328,11 +328,11 @@ class _SwivtDateInputState extends State<SwivtDateInput> {
           readOnly: true,
           onTap: _pick,
           mouseCursor: SystemMouseCursors.click,
-          style: sans(14),
+          style: sans(17),
           decoration: _decoration(
               hint: 'yyyy-mm-dd',
               suffix: const Icon(LucideIcons.calendarDays,
-                  size: 16, color: SwivtColors.text3)),
+                  size: 20, color: SwivtColors.text3)),
           validator: _required,
         ),
       );
@@ -385,10 +385,10 @@ class _SwivtTimeInputState extends State<SwivtTimeInput> {
           readOnly: true,
           onTap: _pick,
           mouseCursor: SystemMouseCursors.click,
-          style: sans(14),
+          style: sans(17),
           decoration: _decoration(
               suffix: const Icon(LucideIcons.clock3,
-                  size: 16, color: SwivtColors.text3)),
+                  size: 20, color: SwivtColors.text3)),
         ),
       );
 }
@@ -421,18 +421,18 @@ class FormSubmit extends StatelessWidget {
       hoverColor: SwivtColors.actionHover,
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: SizedBox(
-        height: 40,
+        height: 52,
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text(label, style: sans(14, weight: FontWeight.w500, color: fg)),
+            Text(label, style: sans(17, weight: FontWeight.w500, color: fg)),
             const SizedBox(width: 8),
             if (busy)
               const SizedBox.square(
                   dimension: 14,
                   child: CircularProgressIndicator(strokeWidth: 2, color: fg))
             else
-              Icon(icon, size: 16, color: fg),
+              Icon(icon, size: 20, color: fg),
           ],
         ),
       ),
@@ -457,12 +457,12 @@ class InlineSuccess extends StatelessWidget {
           children: [
             if (showIcon) ...[
               const Icon(LucideIcons.check,
-                  size: 16, color: SwivtColors.positive),
+                  size: 20, color: SwivtColors.positive),
               const SizedBox(width: 8),
             ],
             Expanded(
               child: Text(text,
-                  style: sans(13, color: SwivtColors.positive, height: 1.6)),
+                  style: sans(16, color: SwivtColors.positive, height: 1.6)),
             ),
           ],
         ),
@@ -489,14 +489,14 @@ class InlineNotice extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(text,
-                  style: sans(13, color: SwivtColors.noticeText, height: 1.5)),
+                  style: sans(16, color: SwivtColors.noticeText, height: 1.5)),
               if (onAction != null) ...[
                 const SizedBox(height: 8),
                 TextAction(
                     label: action!,
                     icon: LucideIcons.rotateCw,
                     color: SwivtColors.noticeText,
-                    size: 13,
+                    size: 16,
                     onTap: onAction!),
               ],
             ],
@@ -520,7 +520,7 @@ class InlineError extends StatelessWidget {
             borderRadius: BorderRadius.circular(SwivtRadius.control),
           ),
           child: Text(text,
-              style: sans(13, color: SwivtColors.negative, height: 1.5)),
+              style: sans(16, color: SwivtColors.negative, height: 1.5)),
         ),
       );
 }

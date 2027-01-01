@@ -399,7 +399,17 @@ class DeliveryAlerts extends StatelessWidget {
                     label: 'Take', onTap: () => step('take', 'It’s yours')),
               OutlineAction(
                   label: 'Finish',
-                  onTap: () => step('resolve', 'Alert finished')),
+                  onTap: () async {
+                    if (!await confirm(context,
+                        title: 'Finish this alert?',
+                        text: 'It leaves the list of open alerts for everyone. Finish it once the problem is dealt with.',
+                        action: 'Finish alert',
+                        keep: 'Keep it open')) {
+                      return;
+                    }
+                    if (!context.mounted) return;
+                    await step('resolve', 'Alert finished');
+                  }),
             ],
           ],
         );

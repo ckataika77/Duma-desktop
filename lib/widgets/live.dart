@@ -198,27 +198,32 @@ Future<bool> act(BuildContext context, Future<void> Function() request,
   }
 }
 
+/// Asks before something that is hard to put right. [action] and [keep] say
+/// what each button does, so nobody has to work out what "yes" means.
 Future<bool> confirm(BuildContext context,
         {required String title,
         required String text,
-        required String action}) async =>
+        required String action,
+        String keep = 'Cancel'}) async =>
     await showSwivtDialog<bool>(
       context,
       title: title,
       builder: (context) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(text, style: sans(14, color: SwivtColors.text2, height: 1.5)),
+          Text(text, style: sans(17, color: SwivtColors.text2, height: 1.5)),
           const SizedBox(height: 24),
-          Row(
+          // Long labels go under each other.
+          Wrap(
+            spacing: 12,
+            runSpacing: 12,
             children: [
               PrimaryAction(
                   label: action,
                   icon: null,
                   onTap: () => Navigator.of(context).pop(true)),
-              const SizedBox(width: 8),
               OutlineAction(
-                  label: 'Cancel', onTap: () => Navigator.of(context).pop()),
+                  label: keep, onTap: () => Navigator.of(context).pop()),
             ],
           ),
         ],
@@ -330,11 +335,13 @@ class Tabs extends StatelessWidget {
       required this.labels,
       required this.active,
       required this.onSelect,
-      this.counts = const {}});
+      this.counts = const {},
+      this.icons = const {}});
   final List<String> labels;
 
   /// How many are behind a tab. Says nothing for none.
   final Map<String, int> counts;
+  final Map<String, IconData> icons;
   final String active;
   final ValueChanged<String> onSelect;
 
@@ -349,6 +356,8 @@ class Tabs extends StatelessWidget {
           ),
           // Goes on below in a narrow window.
           child: Wrap(
+            spacing: 4,
+            runSpacing: 4,
             children: [
               for (final label in labels)
                 Semantics(
@@ -357,21 +366,37 @@ class Tabs extends StatelessWidget {
                   child: Tap(
                     key: ValueKey('tab-$label'),
                     onTap: () => onSelect(label),
-                    radius: 6,
+                    radius: 12,
                     color: label == active
-                        ? SwivtColors.card
+                        ? SwivtColors.ink
                         : Colors.transparent,
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-                    child: Text(
-                        (counts[label] ?? 0) == 0
-                            ? label
-                            : '$label  ${counts[label]}',
-                        style: sans(13,
-                            weight: FontWeight.w500,
-                            color: label == active
-                                ? SwivtColors.ink
-                                : SwivtColors.text3)),
+                    hoverColor:
+                        label == active ? SwivtColors.ink : SwivtColors.bar,
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 18, vertical: 12),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (icons[label] case final icon?) ...[
+                          Icon(icon,
+                              size: 20,
+                              color: label == active
+                                  ? Colors.white
+                                  : SwivtColors.text2),
+                          const SizedBox(width: 8),
+                        ],
+                        Text(
+                            (counts[label] ?? 0) == 0
+                                ? label
+                                : '$label (${counts[label]})',
+                            style: sans(16,
+                                weight: FontWeight.w500,
+                                height: 1.3,
+                                color: label == active
+                                    ? Colors.white
+                                    : SwivtColors.text2)),
+                      ],
+                    ),
                   ),
                 ),
             ],
@@ -396,15 +421,15 @@ class ComingSoon extends StatelessWidget {
             constraints: const BoxConstraints(maxWidth: 440),
             child: Column(
               children: [
-                Icon(icon, size: 24, color: SwivtColors.text3),
+                Icon(icon, size: 32, color: SwivtColors.text3),
                 const SizedBox(height: 14),
                 Text(title,
                     textAlign: TextAlign.center,
-                    style: sans(16, weight: FontWeight.w500)),
+                    style: sans(18, weight: FontWeight.w500)),
                 const SizedBox(height: 8),
                 Text(text,
                     textAlign: TextAlign.center,
-                    style: sans(13, color: SwivtColors.text3, height: 1.6)),
+                    style: sans(16, color: SwivtColors.text3, height: 1.6)),
               ],
             ),
           ),
@@ -434,7 +459,7 @@ class Pager extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
               Text('Page ${page + 1} of $pages',
-                  style: sans(13, color: SwivtColors.text3, tabular: true)),
+                  style: sans(16, color: SwivtColors.text3, tabular: true)),
               const SizedBox(width: 8),
               IconAction(LucideIcons.chevronLeft, 'Previous page',
                   page == 0 ? null : () => onPage(page - 1)),
@@ -562,11 +587,13 @@ class _SearchListState extends State<SearchList> {
 
 /// A count on an overview page, and the section it comes from.
 class Figure extends StatelessWidget {
-  const Figure(this.label, this.value, this.note, this.onTap, {super.key});
+  const Figure(this.label, this.value, this.note, this.onTap,
+      {super.key, this.icon});
   final String label;
   final String value;
   final String note;
   final VoidCallback onTap;
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -578,38 +605,90 @@ class Figure extends StatelessWidget {
           radius: SwivtRadius.card,
           border: Border.all(color: SwivtColors.line),
           padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          child: Row(
             children: [
-              Text(label, style: sans(13, color: SwivtColors.text3)),
-              const SizedBox(height: 10),
-              Text(value,
-                  style: sans(28,
-                      weight: FontWeight.w500, height: 1, tabular: true)),
-              const SizedBox(height: 10),
-              Text(note, style: sans(12, color: SwivtColors.text3)),
+              if (icon case final icon?) ...[
+                IconBadge(icon),
+                const SizedBox(width: 16),
+              ],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(label, style: sans(16, weight: FontWeight.w500)),
+                    const SizedBox(height: 8),
+                    Text(value,
+                        style: sans(34,
+                            weight: FontWeight.w600, height: 1, tabular: true)),
+                    const SizedBox(height: 8),
+                    Text(note, style: sans(15, color: SwivtColors.text3)),
+                  ],
+                ),
+              ),
             ],
           ),
         ),
       );
 }
 
-/// [Figure]s side by side, all as tall as the tallest.
+/// A large icon on a soft square, to know a thing by before reading it.
+class IconBadge extends StatelessWidget {
+  const IconBadge(this.icon,
+      {super.key,
+      this.color = SwivtColors.accentInk,
+      this.background = SwivtColors.accentSoft,
+      this.size = 56});
+  final IconData icon;
+  final Color color;
+  final Color background;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          color: background,
+          borderRadius: BorderRadius.circular(SwivtRadius.control),
+        ),
+        child: Icon(icon, size: size / 2, color: color),
+      );
+}
+
+/// [Figure]s side by side, all as tall as the tallest. They go on below when
+/// there is no room for them.
 class Figures extends StatelessWidget {
   const Figures(this.figures, {super.key});
   final List<Widget> figures;
 
   @override
-  Widget build(BuildContext context) => IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (final (i, figure) in figures.indexed) ...[
-              if (i > 0) const SizedBox(width: 16),
-              Expanded(child: figure),
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (context, box) {
+          final fit = ((box.maxWidth + 16) / 248).floor();
+          final all = figures.length;
+          // Four go two by two rather than three and one.
+          final across = fit < 2 ? 1 : (fit >= all ? all : (all == 4 ? 2 : fit));
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (var from = 0; from < all; from += across) ...[
+                if (from > 0) const SizedBox(height: 16),
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (var i = from; i < from + across; i++) ...[
+                        if (i > from) const SizedBox(width: 16),
+                        Expanded(
+                            child: i < all ? figures[i] : const SizedBox()),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
             ],
-          ],
-        ),
+          );
+        },
       );
 }
 
@@ -642,7 +721,7 @@ class RowsPanel extends StatelessWidget {
             ? Padding(
                 padding: const EdgeInsets.all(24),
                 child:
-                    Text(empty, style: sans(13, color: SwivtColors.text3)),
+                    Text(empty, style: sans(16, color: SwivtColors.text3)),
               )
             : Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -691,13 +770,13 @@ class LiveRow extends StatelessWidget {
                     Text(title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: sans(14, weight: FontWeight.w500)),
+                        style: sans(17, weight: FontWeight.w500)),
                     if (subtitle.isNotEmpty) ...[
                       const SizedBox(height: 4),
                       Text(subtitle,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: sans(13, color: SwivtColors.text3)),
+                          style: sans(16, color: SwivtColors.text3)),
                     ],
                   ],
                 ),
@@ -706,7 +785,7 @@ class LiveRow extends StatelessWidget {
               if (onTap != null) ...[
                 const SizedBox(width: 12),
                 const Icon(LucideIcons.chevronRight,
-                    size: 16, color: SwivtColors.text3),
+                    size: 20, color: SwivtColors.text3),
               ],
             ],
           ),
@@ -729,9 +808,9 @@ class IconAction extends StatelessWidget {
           radius: SwivtRadius.control,
           hoverColor: SwivtColors.raised,
           child: SizedBox.square(
-            dimension: 32,
+            dimension: 44,
             child: Icon(icon,
-                size: 16,
+                size: 20,
                 color: onTap == null ? SwivtColors.bar : SwivtColors.text2),
           ),
         ),
@@ -750,7 +829,7 @@ class PartHeading extends StatelessWidget {
         child: Row(
           children: [
             Expanded(
-                child: Text(text, style: sans(17, weight: FontWeight.w500))),
+                child: Text(text, style: sans(22, weight: FontWeight.w500))),
             for (final a in actions) ...[const SizedBox(width: 8), a],
           ],
         ),
@@ -777,7 +856,7 @@ class SwivtSwitch extends StatelessWidget {
               materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
             const SizedBox(width: 8),
-            Flexible(child: Text(label, style: sans(13))),
+            Flexible(child: Text(label, style: sans(16))),
           ],
         ),
       );
@@ -814,10 +893,10 @@ class CheckList extends StatelessWidget {
                         selected.contains(id)
                             ? LucideIcons.squareCheck
                             : LucideIcons.square,
-                        size: 17,
+                        size: 22,
                         color: SwivtColors.text2),
                     const SizedBox(width: 10),
-                    Expanded(child: Text(name, style: sans(13))),
+                    Expanded(child: Text(name, style: sans(16))),
                   ],
                 ),
               ),
@@ -920,6 +999,16 @@ const _months = [
 ];
 
 String dayText(DateTime d) => '${d.day} ${_months[d.month - 1]} ${d.year}';
+
+/// Like [whenText], but only the time when it is today.
+String whenShort(Object? iso) {
+  if (iso is! String) return '';
+  final d = DateTime.parse(iso).toLocal();
+  final now = DateTime.now();
+  return d.year == now.year && d.month == now.month && d.day == now.day
+      ? 'today, ${_two(d.hour)}:${_two(d.minute)}'
+      : whenText(iso);
+}
 
 /// An API instant such as `18 Dec 2026, 14:05`, or nothing for null.
 String whenText(Object? iso) {
