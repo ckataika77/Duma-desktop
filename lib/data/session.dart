@@ -27,7 +27,9 @@ enum Can {
   recordCash({'record_cash_collections'}),
   reverseCash({'reverse_cash_collections'}),
   decideRefunds({'decide_refunds'}),
-  finance({'view_finance'});
+  finance({'view_finance'}),
+  manageCoupons({'manage_coupons'}),
+  answerReviews({'answer_reviews'});
 
   const Can(this.names);
 
@@ -42,7 +44,7 @@ const _roleAbilities = {
     'manage_branches', 'manage_staff', 'manage_menu', 'manage_orders', //
     'prepare_orders', 'dispatch_orders', 'pause_order_intake',
     'manage_menu_availability', 'record_cash_collections',
-    'reverse_cash_collections',
+    'reverse_cash_collections', 'manage_coupons', 'answer_reviews',
   },
   'cashier': {
     'manage_orders', 'pause_order_intake', 'manage_menu_availability', //
@@ -86,6 +88,10 @@ class MyRestaurant {
   /// The shared menu belongs to every branch, so it needs all of them.
   bool get canEditMenu =>
       role == 'owner' || (can(Can.manageMenu) && allBranches);
+
+  /// A coupon holds at every branch, so it needs all of them too.
+  bool get canManageCoupons =>
+      role == 'owner' || (can(Can.manageCoupons) && allBranches);
 
   /// The roles this user may give to or take from others.
   List<String> get manageableRoles => switch (role) {

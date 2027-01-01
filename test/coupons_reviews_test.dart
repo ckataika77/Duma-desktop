@@ -1,0 +1,302 @@
+import 'package:duma_desktop/data/api.dart';
+import 'package:duma_desktop/data/session.dart';
+import 'package:duma_desktop/main.dart';
+import 'package:duma_desktop/widgets/forms.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'fakes.dart';
+
+Json coupon({Json more = const {}}) => {
+      'id': 4,
+      'version': 3,
+      'code': 'CHAMBO20',
+      'type': 'percent',
+      'percent': 20,
+      'amount_minor': null,
+      'max_discount_minor': 500000,
+      'minimum_order_minor': 1000000,
+      'starts_at': '2026-01-01T06:30:00Z',
+      'ends_at': null,
+      'max_uses': 50,
+      'max_uses_per_customer': 1,
+      'uses': 7,
+      'is_listed': true,
+      'is_active': true,
+      'stopped': null,
+      'created_at': '2026-01-01T06:00:00Z',
+      ...more,
+    };
+
+Json review({Json more = const {}}) => {
+      'id': 9,
+      'version': 2,
+      'author': 'Thoko',
+      'restaurant_rating': 2,
+      'food_rating': 3,
+      'delivery_rating': null,
+      'comment': 'The chips were cold',
+      'reply': null,
+      'created_at': '2026-12-24T10:00:00Z',
+      'order': {'reference': 'REF1', 'display_code': 'A7K2'},
+      'branch': {'id': 7, 'name': 'Area 10'},
+      'status': 'visible',
+      'hidden_reason': null,
+      'report': null,
+      ...more,
+    };
+
+Json page(List<Json> all) => {
+      'data': all,
+      'meta': {'last_page': 1},
+    };
+
+void main() {
+  setUp(() {
+    final binding = TestWidgetsFlutterBinding.ensureInitialized();
+    binding.platformDispatcher.views.first
+      ..physicalSize = const Size(1440, 1400)
+      ..devicePixelRatio = 1;
+  });
+
+  Future<FakeApi> open(WidgetTester tester, String section,
+      {Map<String, Object> replies = const {},
+      String role = 'owner',
+      List<int> branches = const [],
+      bool admin = false}) async {
+    final api = FakeApi({
+      if (admin)
+        'GET me': {
+          'data': {
+            ...FakeApi.user,
+            'roles': ['admin'],
+          },
+        },
+      'GET restaurants': {
+        'data': [
+          if (!admin) {
+            ...restaurant(1, 'Basil & Bloom'),
+            'my_membership': {'role': role, 'branch_ids': branches},
+          },
+        ],
+      },
+      ...replies,
+    });
+    final session = Session(api: api, store: MemoryStore({'token': 't'}));
+    await session.restore();
+    await tester.pumpWidget(SwivtDesktopApp(session: session));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(ValueKey('nav-$section')));
+    await tester.tap(find.byKey(ValueKey('nav-$section')));
+    await tester.pumpAndSettle();
+    return api;
+  }
+
+  Future<void> tap(WidgetTester tester, Finder f) async {
+    await tester.ensureVisible(f);
+    await tester.pumpAndSettle();
+    await tester.tap(f);
+    await tester.pumpAndSettle();
+  }
+
+  Finder field(String label) => find.descendant(
+      of: find.ancestor(
+          of: find.text(label), matching: find.byType(SwivtInput)),
+      matching: find.byType(TextFormField));
+
+  Json? sent(FakeApi api, String what) =>
+      api.sent.where((s) => s.$1 == what).lastOrNull?.$2;
+
+  const coupons = 'restaurants/1/coupons';
+  const list = 'GET $coupons?per_page=25&page=1';
+
+  testWidgets('a coupon is added with a code, a percentage and no end',
+      (tester) async {
+    final api = await open(tester, 'Coupons',
+        replies: {'POST $coupons': <String, dynamic>{}});
+    await tap(tester, find.text('Add coupon'));
+    await tester.enterText(field('Code'), 'chambo20');
+    await tester.enterText(field('Percent off'), '95');
+    await tap(tester, find.text('Add coupon').last);
+    expect(find.text('Enter a number from 1 to 90'), findsOneWidget);
+    expect(sent(api, 'POST $coupons'), isNull);
+    await tester.enterText(field('Percent off'), '20');
+    await tester.enterText(field('At most (MWK) (optional)'), '5,000');
+    await tap(tester, find.text('Add coupon').last);
+    final body = sent(api, 'POST $coupons')!;
+    expect(body['starts_at'], endsWith('Z'));
+    expect(body..remove('starts_at'), {
+      'code': 'CHAMBO20',
+      'type': 'percent',
+      'percent': 20,
+      'max_discount_minor': 500000,
+      'minimum_order_minor': 0,
+      'ends_at': null,
+      'max_uses': null,
+      'max_uses_per_customer': null,
+      'is_listed': true,
+      'is_active': true,
+    });
+    expect(api.sent.where((s) => s.$1 == list), hasLength(2));
+  });
+
+  testWidgets('an amount off needs a larger order, in whole kwacha',
+      (tester) async {
+    final api = await open(tester, 'Coupons', replies: {
+      list: page([
+        coupon(more: {
+          'type': 'fixed',
+          'percent': null,
+          'amount_minor': 200000,
+          'max_discount_minor': null,
+        }),
+      ]),
+      'PUT $coupons/4': <String, dynamic>{},
+    });
+    await tap(tester, find.text('Edit'));
+    expect(find.text('Code'), findsNothing);
+    await tester.enterText(field('Smallest food total (MWK)'), '2000');
+    await tester.enterText(field('Amount off (MWK)'), '2000.50');
+    await tap(tester, find.text('Save coupon'));
+    expect(find.text('Enter whole kwacha such as 2000'), findsOneWidget);
+    await tester.enterText(field('Amount off (MWK)'), '2000');
+    await tap(tester, find.text('Save coupon'));
+    expect(find.text('This must be more than the amount off'), findsOneWidget);
+    await tester.enterText(field('Smallest food total (MWK)'), '8000');
+    await tap(tester, find.text('Save coupon'));
+    final body = sent(api, 'PUT $coupons/4')!;
+    expect(body, containsPair('version', 3));
+    expect(body, containsPair('minimum_order_minor', 800000));
+    expect(body, containsPair('amount_minor', 200000));
+    // What wasn't touched stays as it was.
+    expect(body, containsPair('starts_at', '2026-01-01T06:30:00Z'));
+    expect(body.keys, isNot(contains('percent')));
+    expect(body.keys, isNot(contains('code')));
+  });
+
+  testWidgets('a long coupon form scrolls, and shows a mistake out of view',
+      (tester) async {
+    tester.view.physicalSize = const Size(1280, 720);
+    final api = await open(tester, 'Coupons');
+    await tap(tester, find.text('Add coupon'));
+    final save = find.widgetWithText(FormSubmit, 'Add coupon');
+    final title = find.text('New coupon');
+    final at = (tester.getRect(title), tester.getRect(save));
+    expect(at.$2.bottom, lessThan(720));
+    await tester.ensureVisible(find.text('Customers can use it'));
+    await tester.pumpAndSettle();
+    expect((tester.getRect(title), tester.getRect(save)), at);
+    expect(field('Code').hitTestable(), findsNothing);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(field('Code').hitTestable(), findsOneWidget);
+    expect(sent(api, 'POST $coupons'), isNull);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a coupon says why it can’t be used', (tester) async {
+    await open(tester, 'Coupons', replies: {
+      list: page([
+        coupon(),
+        coupon(more: {'uses': 50}),
+        coupon(more: {'ends_at': '2026-01-02T00:00:00Z'}),
+        coupon(more: {'starts_at': '2099-01-02T00:00:00Z'}),
+        coupon(more: {'is_active': false}),
+        coupon(more: {
+          'stopped': {'at': '2026-02-01T00:00:00Z', 'reason': 'Misused'},
+        }),
+      ]),
+    });
+    for (final s in ['On', 'Used up', 'Ended', 'Not started', 'Off']) {
+      expect(find.text(s), findsOneWidget, reason: s);
+    }
+    expect(find.text('Stopped by DumaBuy'), findsOneWidget);
+    expect(find.text('Why: Misused'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a manager of one branch answers reviews but sets no coupons',
+      (tester) async {
+    await open(tester, 'Coupons', role: 'manager', branches: [7]);
+    expect(find.textContaining('people who cover all branches'),
+        findsOneWidget);
+    expect(find.text('Add coupon'), findsNothing);
+    await tap(tester, find.byKey(const ValueKey('nav-Reviews')));
+    expect(find.text('No reviews here.'), findsOneWidget);
+  });
+
+  testWidgets('a review is answered and reported', (tester) async {
+    const reviews = 'restaurants/1/reviews';
+    final api = await open(tester, 'Reviews', replies: {
+      'GET $reviews?show=unanswered&per_page=25&page=1': page([review()]),
+      'GET $reviews?per_page=25&page=1': page([
+        review(more: {
+          'reply': {'body': 'Sorry', 'at': '2026-12-24T12:00:00Z'},
+          'report': {'status': 'open', 'reason': 'Abusive', 'at': ''},
+        }),
+      ]),
+      'PUT $reviews/9/reply': <String, dynamic>{},
+      'POST $reviews/9/report': <String, dynamic>{},
+    });
+    expect(find.text('The chips were cold'), findsOneWidget);
+    await tap(tester, find.text('Reply'));
+    await tester.enterText(field('Your reply'), 'We are sorry');
+    await tap(tester, find.text('Post reply'));
+    expect(sent(api, 'PUT $reviews/9/reply'),
+        {'reply': 'We are sorry', 'version': 2});
+    await tap(tester, find.text('Report'));
+    await tester.enterText(field('Reason'), 'Abusive');
+    await tap(tester, find.text('Report').last);
+    expect(sent(api, 'POST $reviews/9/report'), {'reason': 'Abusive'});
+
+    await tap(tester, find.byKey(const ValueKey('tab-All')));
+    expect(
+        find.text('Reported, waiting for DumaBuy: Abusive'), findsOneWidget);
+    expect(find.text('Report'), findsNothing);
+    await tap(tester, find.text('Remove reply'));
+    await tap(tester, find.text('Remove reply').last);
+    expect(sent(api, 'PUT $reviews/9/reply'), {'reply': null, 'version': 2});
+  });
+
+  testWidgets('an administrator hides a reported review, or keeps it',
+      (tester) async {
+    final api = await open(tester, 'Reviews', admin: true, replies: {
+      'GET admin/reviews?show=reported&per_page=25&page=1': page([
+        review(more: {
+          'restaurant': {'id': 1, 'name': 'Basil & Bloom'},
+          'report': {'status': 'open', 'reason': 'Abusive', 'at': ''},
+        }),
+      ]),
+      'POST admin/reviews/9/hide': <String, dynamic>{},
+      'POST admin/reviews/9/dismiss-report': <String, dynamic>{},
+    });
+    expect(find.text('Reported by the restaurant: Abusive'), findsOneWidget);
+    await tap(tester, find.text('Hide'));
+    await tester.enterText(field('Reason'), 'Insults');
+    await tap(tester, find.text('Hide review'));
+    expect(sent(api, 'POST admin/reviews/9/hide'), {'reason': 'Insults'});
+    await tap(tester, find.text('Keep it'));
+    expect(api.sent.map((s) => s.$1),
+        contains('POST admin/reviews/9/dismiss-report'));
+  });
+
+  testWidgets('an administrator finds a coupon and stops it', (tester) async {
+    final json = coupon(more: {
+      'restaurant': {'id': 1, 'name': 'Basil & Bloom', 'currency': 'MWK'},
+    });
+    final api = await open(tester, 'Coupons', admin: true, replies: {
+      'GET admin/coupons?status=on&per_page=25&page=1': page([]),
+      'GET admin/coupons?status=on&per_page=25&page=1&q=Basil+%26':
+          page([json]),
+      'POST admin/coupons/4/stop': <String, dynamic>{},
+    });
+    expect(find.text('No coupons here.'), findsOneWidget);
+    await tester.enterText(field('Search'), 'Basil & ');
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+    await tap(tester, find.text('Stop'));
+    await tester.enterText(field('Reason'), 'Misused');
+    await tap(tester, find.text('Stop coupon'));
+    expect(sent(api, 'POST admin/coupons/4/stop'), {'reason': 'Misused'});
+  });
+}

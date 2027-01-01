@@ -231,6 +231,22 @@ void main() {
         {'failure_code': 'other', 'note': 'Road flooded'});
   });
 
+  testWidgets('an order shows what its coupon took off', (tester) async {
+    await open(tester, {
+      'GET $_openQuery': data([order('AAA', 'pending')]),
+      'GET $_path/REFAAA': {
+        'data': {
+          ...order('AAA', 'pending'),
+          'discount': {'code': 'CHAMBO20', 'amount_minor': 50000},
+          'total_minor': 1080000,
+        },
+      },
+    });
+    await tap(tester, find.textContaining('AAA').first);
+    expect(find.text('Coupon CHAMBO20'), findsOneWidget);
+    expect(find.text('-MWK 500'), findsOneWidget);
+  });
+
   testWidgets('the kitchen prepares, and sees no money', (tester) async {
     final api = await open(tester, {
       'GET $_openQuery': data([

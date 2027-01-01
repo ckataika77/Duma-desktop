@@ -224,7 +224,9 @@ void main() {
     });
     expect(find.text('Area 10'), findsWidgets);
     expect(find.text('Add branch'), findsNothing);
-    for (final hidden in ['Team', 'Payouts', 'Analytics', 'Promotions']) {
+    for (final hidden in [
+      'Team', 'Payouts', 'Analytics', 'Coupons', 'Reviews', //
+    ]) {
       expect(find.byKey(ValueKey('nav-$hidden')), findsNothing);
     }
     expect(find.text('Business'), findsNothing);

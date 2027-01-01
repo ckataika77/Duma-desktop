@@ -13,6 +13,7 @@ import '../widgets/live.dart';
 import '../widgets/skeleton.dart';
 import 'sections/administrators.dart';
 import 'sections/branches_page.dart';
+import 'sections/coupons.dart';
 import 'sections/deliveries.dart';
 import 'sections/institutions.dart';
 import 'sections/menu_page.dart';
@@ -23,6 +24,7 @@ import 'sections/overview_page.dart';
 import 'sections/payments_admin.dart';
 import 'sections/restaurants_page.dart';
 import 'sections/review.dart';
+import 'sections/reviews.dart';
 import 'sections/rider_money.dart';
 import 'sections/riders.dart';
 import 'sections/settings_page.dart';
@@ -184,6 +186,8 @@ class _HubState extends State<Hub> {
         'Restaurants' => const OperationsRestaurants(),
         'Applications' => const ReviewApplications(),
         'Institutions' => const OperationsInstitutions(),
+        'Reviews' => const OperationsReviews(),
+        'Coupons' => const OperationsCoupons(),
         'Delivery limits' => const DeliveryLimits(),
         'Lists' => const ReferenceLists(),
         'Riders' => const OperationsRiders(),
@@ -224,6 +228,8 @@ class _HubState extends State<Hub> {
             'Orders' => OrdersPage(restaurant: restaurant, tab: _ordersTab),
             'Payments' => RestaurantPayments(restaurant: restaurant),
             'Refunds' => RestaurantRefunds(restaurant: restaurant),
+            'Reviews' => RestaurantReviews(restaurant: restaurant),
+            'Coupons' => RestaurantCoupons(restaurant: restaurant),
             'Menu' => MenuPage(restaurant: restaurant),
             'Team' => TeamPage(
               title: 'Your team',

@@ -41,10 +41,7 @@ const sections = <Workspace, List<(String, List<Section>)>>{
         Section(LucideIcons.utensilsCrossed, 'Menu',
             'Items, prices, extras and what each branch has'),
         Section(LucideIcons.star, 'Reviews', 'What customers say about you',
-            soon: (
-              'Reviews aren’t available yet',
-              'Customers can’t leave reviews yet. They will show here when they can.'
-            )),
+            need: Can.answerReviews),
       ]
     ),
     (
@@ -70,12 +67,9 @@ const sections = <Workspace, List<(String, List<Section>)>>{
               'Payouts aren’t available yet',
               'Your balance and what DumaBuy pays you will show here.'
             )),
-        Section(LucideIcons.zap, 'Promotions', 'Offers and discounts',
-            need: Can.manageMenu,
-            soon: (
-              'Promotions aren’t available yet',
-              'You’ll be able to set up offers and discounts here.'
-            )),
+        Section(LucideIcons.zap, 'Coupons',
+            'Codes customers use for money off',
+            need: Can.manageCoupons),
       ]
     ),
     (
@@ -102,6 +96,9 @@ const sections = <Workspace, List<(String, List<Section>)>>{
             'Restaurants asking to join DumaBuy'),
         Section(LucideIcons.building2, 'Institutions',
             'Companies and schools, and who manages them'),
+        Section(LucideIcons.star, 'Reviews',
+            'What customers say, and what restaurants reported'),
+        Section(LucideIcons.zap, 'Coupons', 'Restaurants’ codes for money off'),
         Section(
             LucideIcons.shoppingBag, 'Live orders', 'Orders across DumaBuy',
             soon: (

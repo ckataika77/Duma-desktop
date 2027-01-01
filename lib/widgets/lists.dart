@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../data/api.dart';
 import '../data/session.dart';
 import '../theme/swivt_theme.dart';
 import 'common.dart';
+import 'forms.dart';
 import 'live.dart';
 
 /// A list in the API, a page at a time, with a tab for each way of asking for
@@ -17,6 +20,7 @@ class QueryList extends StatefulWidget {
       required this.row,
       this.detail,
       this.intro,
+      this.search,
       this.actions = const []});
 
   /// Each tab's path and query in the API.
@@ -26,6 +30,9 @@ class QueryList extends StatefulWidget {
   /// A line over the list.
   final String? intro;
   final List<Widget> actions;
+
+  /// What can be searched for. There is no search without it.
+  final String? search;
 
   /// Gets a way to open the item, and one to read the list again.
   final Widget Function(
@@ -40,6 +47,28 @@ class _QueryListState extends State<QueryList> {
   late String _tab = widget.tabs.keys.first;
   int _page = 0;
   Json? _open;
+  final _search = TextEditingController();
+  Timer? _typing;
+  String _words = '';
+
+  @override
+  void dispose() {
+    _typing?.cancel();
+    _search.dispose();
+    super.dispose();
+  }
+
+  /// Searches once typing stops, so the API isn't asked for every letter.
+  void _type(String text) {
+    _typing?.cancel();
+    _typing = Timer(const Duration(milliseconds: 400), () {
+      if (!mounted) return;
+      setState(() {
+        _words = text.trim();
+        _page = 0;
+      });
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -49,12 +78,22 @@ class _QueryListState extends State<QueryList> {
     final session = SessionScope.of(context);
     final path = widget.tabs[_tab]!;
     final query =
-        '$path${path.contains('?') ? '&' : '?'}per_page=25&page=${_page + 1}';
+        '$path${path.contains('?') ? '&' : '?'}per_page=25&page=${_page + 1}'
+        '${_words.isEmpty ? '' : '&q=${Uri.encodeQueryComponent(_words)}'}';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (widget.intro case final intro?) ...[
           Text(intro, style: sans(16, color: SwivtColors.text3, height: 1.5)),
+          const SizedBox(height: 16),
+        ],
+        if (widget.search case final hint?) ...[
+          SwivtInput(
+              label: 'Search',
+              controller: _search,
+              hint: hint,
+              optional: true,
+              onChanged: _type),
           const SizedBox(height: 16),
         ],
         if (widget.tabs.length > 1 || widget.actions.isNotEmpty) ...[

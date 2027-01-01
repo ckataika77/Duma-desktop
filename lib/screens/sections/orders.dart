@@ -842,7 +842,7 @@ class _Lines extends StatelessWidget {
                 child: Text(label,
                     style: sans(16,
                         color: strong ? SwivtColors.ink : SwivtColors.text3))),
-            Text(moneyText(minor),
+            Text(minor < 0 ? '-${moneyText(-minor)}' : moneyText(minor),
                 style: sans(strong ? 20 : 16,
                     weight: strong ? FontWeight.w500 : FontWeight.w400,
                     tabular: true)),
@@ -875,6 +875,9 @@ class _Lines extends StatelessWidget {
               amount('Food', food),
             if (order['delivery_fee_minor'] case final int fee when _delivery(order))
               amount('Delivery', fee),
+            if (order['discount'] case final Map discount)
+              amount('Coupon ${discount['code']}',
+                  -(discount['amount_minor'] as int)),
             amount('Total', total, strong: true),
           ]),
         ),
