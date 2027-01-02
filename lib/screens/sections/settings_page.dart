@@ -72,6 +72,7 @@ class _Restaurant extends StatelessWidget {
     final session = SessionScope.of(context);
     final path = 'restaurants/${restaurant.id}';
     final canEdit = restaurant.can(Can.editProfile);
+    final canEditImages = restaurant.canEditImages;
     return ApiView(
       skeleton: const [
         SkeletonRows(count: 2, leading: Bone(width: 72, height: 48)),
@@ -88,7 +89,7 @@ class _Restaurant extends StatelessWidget {
               label: label,
               size: size,
               url: r['${kind}_url'] as String?,
-              onPick: canEdit
+              onPick: canEditImages
                   ? () async {
                       final file = await pickFile(imageExtensions);
                       if (file == null || !context.mounted) return;
@@ -114,7 +115,9 @@ class _Restaurant extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (!canEdit) ...[
-              const FormIntro('Only an owner can change these details.'),
+              FormIntro(canEditImages
+                  ? 'You can change the logo and cover photo. Only an owner can change the other details.'
+                  : 'Only an owner can change these details.'),
               const SizedBox(height: 16),
             ],
             RowsPanel(rows: [

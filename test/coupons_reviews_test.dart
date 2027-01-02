@@ -299,6 +299,25 @@ void main() {
     expect(find.text('No reviews here.'), findsOneWidget);
   });
 
+  testWidgets('the logo is for managers of every branch, the name is not',
+      (tester) async {
+    final replies = {
+      'GET restaurants/1': {
+        'data': {'id': 1, 'name': 'KFC', 'cuisines': <Json>[]},
+      },
+    };
+    await open(tester, 'Settings', role: 'manager', replies: replies);
+    expect(find.textContaining('You can change the logo'), findsOneWidget);
+    expect(find.text('Add'), findsNWidgets(2));
+    expect(find.text('Save'), findsNothing);
+
+    await open(tester, 'Settings',
+        role: 'manager', branches: [7], replies: replies);
+    expect(find.text('Only an owner can change these details.'),
+        findsOneWidget);
+    expect(find.text('Add'), findsNothing);
+  });
+
   testWidgets('a review is answered and reported', (tester) async {
     const reviews = 'restaurants/1/reviews';
     final api = await open(tester, 'Reviews', replies: {
