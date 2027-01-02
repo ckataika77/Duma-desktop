@@ -674,9 +674,9 @@ class _Picker extends StatelessWidget {
       // With its edge, this puts the icon in line with those below.
       padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 7),
       decoration: BoxDecoration(
-        color: SwivtColors.frame,
+        color: SwivtColors.surface,
         borderRadius: BorderRadius.circular(SwivtRadius.control),
-        border: Border.all(color: SwivtColors.lineStrong),
+        border: Border.all(color: SwivtColors.line),
       ),
       child: Row(
         children: [
