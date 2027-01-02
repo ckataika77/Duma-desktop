@@ -393,81 +393,79 @@ class _OrderRow extends StatelessWidget {
     final rest = lines
         .skip(_named)
         .fold(0, (n, l) => n + (l['quantity'] as int));
-    return Panel(
-      child: Semantics(
-        button: true,
-        child: Tap(
-          onTap: onTap,
-          hoverColor: SwivtColors.hover,
-          padding: const EdgeInsets.all(24),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              IconBadge(
-                  _delivery(o) ? LucideIcons.bike : LucideIcons.shoppingBag),
-              const SizedBox(width: 20),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text([o['display_code'], name].nonNulls.join(' · '),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: sans(22, weight: FontWeight.w600)),
-                    const SizedBox(height: 4),
-                    Text(
-                        [
-                          _delivery(o) ? 'Delivery' : 'Pickup',
-                          schedule == null
-                              ? 'placed ${_time(o)}'
-                              : 'for ${_time(o)}, start by ${whenShort(schedule['preparation_due_at'])}',
-                        ].join(', '),
-                        style: sans(16, color: SwivtColors.text3)),
-                    const SizedBox(height: 14),
-                    for (final l in lines.take(_named))
-                      Text('${l['quantity']} × ${(l['item'] as Map)['name']}',
-                          style: sans(18, height: 1.5)),
-                    if (rest > 0)
-                      Text('and $rest more',
-                          style: sans(16, color: SwivtColors.text3)),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 20),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
+    return Semantics(
+      button: true,
+      child: Tap(
+        onTap: onTap,
+        hoverColor: SwivtColors.hover,
+        padding: const EdgeInsets.all(24),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            IconBadge(
+                _delivery(o) ? LucideIcons.bike : LucideIcons.shoppingBag),
+            const SizedBox(width: 20),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (o['total_minor'] case final int total) ...[
-                    Text(moneyText(total),
-                        style:
-                            sans(22, weight: FontWeight.w600, tabular: true)),
-                    const SizedBox(height: 10),
-                  ],
-                  if (timing == 'overdue') ...[
-                    const StatusLabel('Late',
-                        good: false, icon: LucideIcons.triangleAlert),
-                    const SizedBox(height: 8),
-                  ] else if (timing == 'due' && o['status'] == 'accepted') ...[
-                    const StatusLabel('Start now',
-                        good: false, icon: LucideIcons.clockAlert),
-                    const SizedBox(height: 8),
-                  ],
-                  _status(o),
-                  const SizedBox(height: 20),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      OutlineAction(label: 'See details', onTap: onTap),
-                      if (action != null) ...[
-                        const SizedBox(width: 12),
-                        action!,
-                      ],
-                    ],
-                  ),
+                  Text([o['display_code'], name].nonNulls.join(' · '),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: sans(22, weight: FontWeight.w600)),
+                  const SizedBox(height: 4),
+                  Text(
+                      [
+                        _delivery(o) ? 'Delivery' : 'Pickup',
+                        schedule == null
+                            ? 'placed ${_time(o)}'
+                            : 'for ${_time(o)}, start by ${whenShort(schedule['preparation_due_at'])}',
+                      ].join(', '),
+                      style: sans(16, color: SwivtColors.text3)),
+                  const SizedBox(height: 14),
+                  for (final l in lines.take(_named))
+                    Text('${l['quantity']} × ${(l['item'] as Map)['name']}',
+                        style: sans(18, height: 1.5)),
+                  if (rest > 0)
+                    Text('and $rest more',
+                        style: sans(16, color: SwivtColors.text3)),
                 ],
               ),
-            ],
-          ),
+            ),
+            const SizedBox(width: 20),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                if (o['total_minor'] case final int total) ...[
+                  Text(moneyText(total),
+                      style:
+                          sans(22, weight: FontWeight.w600, tabular: true)),
+                  const SizedBox(height: 10),
+                ],
+                if (timing == 'overdue') ...[
+                  const StatusLabel('Late',
+                      good: false, icon: LucideIcons.triangleAlert),
+                  const SizedBox(height: 8),
+                ] else if (timing == 'due' && o['status'] == 'accepted') ...[
+                  const StatusLabel('Start now',
+                      good: false, icon: LucideIcons.clockAlert),
+                  const SizedBox(height: 8),
+                ],
+                _status(o),
+                const SizedBox(height: 20),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    OutlineAction(label: 'See details', onTap: onTap),
+                    if (action != null) ...[
+                      const SizedBox(width: 12),
+                      action!,
+                    ],
+                  ],
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );
@@ -493,15 +491,7 @@ class _Cards extends StatelessWidget {
             Text(empty, textAlign: TextAlign.center, style: sans(18)),
           ]),
         )
-      : Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (final (i, row) in rows.indexed) ...[
-              if (i > 0) const SizedBox(height: 16),
-              row,
-            ],
-          ],
-        );
+      : RowsPanel(rows: rows);
 }
 
 /// The button that moves an order on. Says it is saving until that is done.

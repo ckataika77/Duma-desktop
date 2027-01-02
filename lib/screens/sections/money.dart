@@ -137,7 +137,7 @@ class _ReportPeriodState extends State<ReportPeriod> {
   }
 }
 
-/// A total that opens nothing.
+/// A total that opens nothing, among [Figures].
 class Total extends StatelessWidget {
   const Total(this.label, this.value, this.note, {super.key});
   final String label;
@@ -145,8 +145,12 @@ class Total extends StatelessWidget {
   final String note;
 
   @override
-  Widget build(BuildContext context) => Panel(
+  Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: SwivtColors.card,
+          borderRadius: BorderRadius.circular(SwivtRadius.ticket),
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

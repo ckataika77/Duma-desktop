@@ -20,7 +20,7 @@ class SwivtColors {
   static const frame = Colors.white;
 
   /// Rows and figures pointed at.
-  static const hover = Color(0xFFFBFAF8);
+  static const hover = Color(0xFFFFF7F0);
 
   /// Card edges, and the edges of buttons and fields, which must be easy to see.
   static const line = Color(0x241C1A17);

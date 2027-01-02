@@ -298,31 +298,39 @@ class OpsToolbar extends StatelessWidget {
   }
 }
 
-/// White card: 12px corners and a hairline border.
+/// What is inside sits on white, as in a dialog, so cards step back to the
+/// colour of the page to be seen.
+class OnWhite extends InheritedWidget {
+  const OnWhite({super.key, required super.child});
+
+  /// The colour of a card here.
+  static Color card(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<OnWhite>() == null
+          ? SwivtColors.card
+          : SwivtColors.surface;
+
+  @override
+  bool updateShouldNotify(OnWhite oldWidget) => false;
+}
+
+/// A card without an outline, told from the page by its colour.
 class Panel extends StatelessWidget {
   const Panel({
     super.key,
     required this.child,
     this.padding,
-    this.color = SwivtColors.card,
-    this.borderColor = SwivtColors.line,
-    this.radius = SwivtRadius.card,
   });
 
   final Widget child;
   final EdgeInsetsGeometry? padding;
-  final Color color;
-  final Color borderColor;
-  final double radius;
 
   @override
   Widget build(BuildContext context) => Container(
         padding: padding,
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
-          color: color,
-          border: Border.all(color: borderColor),
-          borderRadius: BorderRadius.circular(radius),
+          color: OnWhite.card(context),
+          borderRadius: BorderRadius.circular(SwivtRadius.pane),
         ),
         child: child,
       );
@@ -395,7 +403,7 @@ class _SwivtDialog extends StatelessWidget {
                           style: sans(22, weight: FontWeight.w500)),
                     ),
                     const SizedBox(height: 20),
-                    builder(context),
+                    OnWhite(child: Builder(builder: builder)),
                   ],
                 ),
               ),

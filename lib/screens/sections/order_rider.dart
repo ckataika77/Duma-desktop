@@ -437,9 +437,8 @@ class _PickupCode extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
         decoration: BoxDecoration(
-          color: SwivtColors.card,
+          color: OnWhite.card(context),
           borderRadius: BorderRadius.circular(SwivtRadius.card),
-          border: Border.all(color: SwivtColors.line),
         ),
         child: Row(
           children: [

@@ -711,54 +711,40 @@ class BackLink extends StatelessWidget {
       );
 }
 
-/// A card of rows with lines between them, or [empty] when there are none.
+/// Rows as separate pieces of one rounded group, or [empty] when there are none.
 class RowsPanel extends StatelessWidget {
   const RowsPanel({super.key, required this.rows, this.empty = 'Nothing yet.'});
   final List<Widget> rows;
   final String empty;
 
   @override
-  Widget build(BuildContext context) => Panel(
-        child: rows.isEmpty
-            ? Padding(
-                padding: const EdgeInsets.all(24),
-                child:
-                    Text(empty, style: sans(16, color: SwivtColors.text3)),
-              )
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (final (i, row) in rows.indexed) ...[
-                    if (i > 0)
-                      const Divider(height: 1, color: SwivtColors.line),
-                    row,
-                  ],
-                ],
-              ),
-      );
-}
-
-/// Rows as separate pieces of one rounded group, for an overview.
-class JoinedRows extends StatelessWidget {
-  const JoinedRows(this.rows, {super.key});
-  final List<Widget> rows;
-
-  @override
-  Widget build(BuildContext context) => ClipRRect(
-        borderRadius: BorderRadius.circular(SwivtRadius.pane),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (final (i, row) in rows.indexed) ...[
-              if (i > 0) const SizedBox(height: 3),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(SwivtRadius.ticket),
-                child: ColoredBox(color: SwivtColors.card, child: row),
-              ),
-            ],
-          ],
+  Widget build(BuildContext context) {
+    if (rows.isEmpty) {
+      return Panel(
+        padding: const EdgeInsets.all(24),
+        child: SizedBox(
+          width: double.infinity,
+          child: Text(empty, style: sans(16, color: SwivtColors.text3)),
         ),
       );
+    }
+    final card = OnWhite.card(context);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(SwivtRadius.pane),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (i, row) in rows.indexed) ...[
+            if (i > 0) const SizedBox(height: 3),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(SwivtRadius.ticket),
+              child: ColoredBox(color: card, child: row),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 }
 
 /// A title with a line under it, and things on the right.

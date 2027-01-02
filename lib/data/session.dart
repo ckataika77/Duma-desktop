@@ -301,6 +301,15 @@ class Session extends ChangeNotifier {
   /// Why [restaurants] could not be read, if the last try failed.
   String? restaurantsError;
 
+  /// Whether the sidebar is only icons.
+  bool smallSidebar = false;
+
+  void toggleSidebar() {
+    smallSidebar = !smallSidebar;
+    notifyListeners();
+    _save();
+  }
+
   /// Restores the last session. It opens at once on the saved details, and the
   /// API is asked in the background whether it still stands.
   Future<void> restore() async {
@@ -309,6 +318,7 @@ class Session extends ChangeNotifier {
       _token = saved['token'];
       name = saved['name'] ?? '';
       contact = saved['contact'] ?? '';
+      smallSidebar = saved['sidebar'] == 'small';
       _restaurantId = int.tryParse(saved['restaurant'] ?? '');
       _institutionId = int.tryParse(saved['institution'] ?? '');
       _workspace = Workspace.values
@@ -525,6 +535,7 @@ class Session extends ChangeNotifier {
         'token': token,
         'name': name,
         'contact': contact,
+        if (smallSidebar) 'sidebar': 'small',
         if (_restaurantId != null) 'restaurant': '$_restaurantId',
         if (_institutionId != null) 'institution': '$_institutionId',
         if (_workspace case final w?) 'workspace': w.name,

@@ -96,6 +96,27 @@ class _HubState extends State<Hub> {
   Timer? _watch;
 
   @override
+  void initState() {
+    super.initState();
+    HardwareKeyboard.instance.addHandler(_onKey);
+  }
+
+  /// Ctrl+B, unless a dialog is open over the page.
+  bool _onKey(KeyEvent event) {
+    final keys = HardwareKeyboard.instance;
+    if (event is! KeyDownEvent ||
+        event.logicalKey != LogicalKeyboardKey.keyB ||
+        !keys.isControlPressed ||
+        keys.isAltPressed ||
+        keys.isShiftPressed ||
+        ModalRoute.of(context)?.isCurrent == false) {
+      return false;
+    }
+    SessionScope.read(context).toggleSidebar();
+    return true;
+  }
+
+  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final session = SessionScope.of(context);
@@ -151,6 +172,7 @@ class _HubState extends State<Hub> {
 
   @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_onKey);
     _watch?.cancel();
     _scroll.dispose();
     super.dispose();
@@ -410,6 +432,35 @@ class _PageHeader extends StatelessWidget {
   );
 }
 
+/// Says [message] beside what is pointed at in the small sidebar, where there
+/// are no words.
+class _Tip extends StatelessWidget {
+  const _Tip(this.message, {required this.child});
+
+  /// Null when the words are there.
+  final String? message;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => switch (message) {
+    null => child,
+    final text => Tooltip(
+      message: text,
+      excludeFromSemantics: true,
+      positionDelegate: (at) => Offset(
+        at.target.dx + at.targetSize.width / 2 + 12,
+        (at.target.dy - at.tooltipSize.height / 2).clamp(
+          0,
+          at.overlaySize.height - at.tooltipSize.height,
+        ),
+      ),
+      child: child,
+    ),
+  };
+}
+
+/// Every section with its name, or only icons when [Session.smallSidebar].
+/// The icons stay where they are as it changes.
 class _Sidebar extends StatelessWidget {
   const _Sidebar({
     required this.newOrders,
@@ -429,116 +480,161 @@ class _Sidebar extends StatelessWidget {
     final (groups, later) = _offered(session);
     // A short list needs no headings to find your way in.
     final headings = groups.fold(0, (n, g) => n + g.$2.length) > 10;
-    return SizedBox(
-      width: 288,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 16, 12, 8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 8),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: BrandMark(),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                if (session.workspaces.length > 1 ||
-                    workspace != Workspace.restaurant)
-                  _Picker(
-                    icon: LucideIcons.layers,
-                    label: 'Workspace',
-                    value: workspace.label,
-                    tooltip: 'Switch workspace',
-                    options: {
-                      for (final w in session.workspaces)
-                        w.index: (w.label, ''),
-                    },
-                    selected: workspace.index,
-                    onSelected: (i) => onWorkspace(Workspace.values[i]),
-                  ),
-                if (workspace == Workspace.restaurant) ...[
-                  if (session.workspaces.length > 1) const SizedBox(height: 8),
-                  const _RestaurantPicker(),
-                  const SizedBox(height: 8),
-                  const _BranchPicker(),
-                ],
-                if (workspace == Workspace.work) ...[
-                  const SizedBox(height: 8),
-                  const _InstitutionPicker(),
-                ],
-              ],
+    final small = session.smallSidebar;
+    final width = small ? 78.0 : 288.0;
+    final toggle = _Tip(
+      small ? 'Show names (Ctrl+B)' : null,
+      child: Tooltip(
+        message: small ? '' : 'Show only icons (Ctrl+B)',
+        excludeFromSemantics: true,
+        child: Semantics(
+          button: true,
+          label: small ? 'Show names' : 'Show only icons',
+          child: Tap(
+            key: const ValueKey('toggle-sidebar'),
+            onTap: session.toggleSidebar,
+            radius: 24,
+            hoverColor: SwivtColors.raised,
+            child: SizedBox(
+              width: small ? 54 : 48,
+              height: 48,
+              child: Icon(
+                small ? LucideIcons.panelLeftOpen : LucideIcons.panelLeftClose,
+                size: 22,
+                color: SwivtColors.text2,
+              ),
             ),
           ),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              children: [
-                for (final (i, (label, links)) in groups.indexed) ...[
-                  if (headings)
-                    Container(
-                      height: 36,
-                      alignment: Alignment.centerLeft,
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      margin: const EdgeInsets.only(top: 4),
-                      child: Text(
-                        label,
-                        style: sans(15, color: SwivtColors.text3),
-                      ),
-                    )
-                  else if (i > 0)
-                    const Divider(height: 13, color: SwivtColors.line),
-                  for (final Section(:icon, name: item) in links)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 2),
-                      child: _NavButton(
-                        key: ValueKey('nav-$item'),
-                        icon: icon,
-                        label: item,
-                        badge: item == 'Orders' ? newOrders : 0,
-                        active: active == item,
-                        onTap: () => onSelect(item),
-                      ),
+        ),
+      ),
+    );
+    return AnimatedContainer(
+      width: width,
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 300),
+      curve: Curves.easeOutCubic,
+      clipBehavior: Clip.hardEdge,
+      decoration: const BoxDecoration(),
+      // Laid out at its final width, so nothing wraps on the way.
+      child: OverflowBox(
+        alignment: Alignment.topLeft,
+        minWidth: width,
+        maxWidth: width,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 9, 12, 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (small)
+                    toggle
+                  else
+                    Row(
+                      children: [
+                        const SizedBox(width: 8),
+                        const BrandMark(),
+                        const Spacer(),
+                        toggle,
+                      ],
                     ),
+                  const SizedBox(height: 9),
+                  if (session.workspaces.length > 1 ||
+                      workspace != Workspace.restaurant)
+                    _Picker(
+                      icon: LucideIcons.layers,
+                      label: 'Workspace',
+                      value: workspace.label,
+                      tooltip: 'Switch workspace',
+                      options: {
+                        for (final w in session.workspaces)
+                          w.index: (w.label, ''),
+                      },
+                      selected: workspace.index,
+                      onSelected: (i) => onWorkspace(Workspace.values[i]),
+                    ),
+                  if (workspace == Workspace.restaurant) ...[
+                    if (session.workspaces.length > 1)
+                      const SizedBox(height: 8),
+                    const _RestaurantPicker(),
+                    const SizedBox(height: 8),
+                    const _BranchPicker(),
+                  ],
+                  if (workspace == Workspace.work) ...[
+                    const SizedBox(height: 8),
+                    const _InstitutionPicker(),
+                  ],
                 ],
-                if (later.isNotEmpty) ...[
-                  const Divider(height: 13, color: SwivtColors.line),
+              ),
+            ),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                children: [
+                  for (final (i, (label, links)) in groups.indexed) ...[
+                    if (headings && !small)
+                      Container(
+                        height: 36,
+                        alignment: Alignment.centerLeft,
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        margin: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          label,
+                          style: sans(15, color: SwivtColors.text3),
+                        ),
+                      )
+                    else if (i > 0)
+                      const Divider(height: 13, color: SwivtColors.line),
+                    for (final Section(:icon, name: item) in links)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 2),
+                        child: _NavButton(
+                          key: ValueKey('nav-$item'),
+                          icon: icon,
+                          label: item,
+                          badge: item == 'Orders' ? newOrders : 0,
+                          active: active == item,
+                          onTap: () => onSelect(item),
+                        ),
+                      ),
+                  ],
+                  if (later.isNotEmpty) ...[
+                    const Divider(height: 13, color: SwivtColors.line),
+                    _NavButton(
+                      key: const ValueKey('nav-Coming soon'),
+                      icon: soonSection.icon,
+                      label: soonSection.name,
+                      active: active == soonSection.name,
+                      onTap: () => onSelect(soonSection.name),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: const BoxDecoration(
+                border: Border(top: BorderSide(color: Color(0x141C1A17))),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
                   _NavButton(
-                    key: const ValueKey('nav-Coming soon'),
-                    icon: soonSection.icon,
-                    label: soonSection.name,
-                    active: active == soonSection.name,
-                    onTap: () => onSelect(soonSection.name),
+                    key: const ValueKey('nav-Settings'),
+                    icon: LucideIcons.settings,
+                    label: 'Settings',
+                    active: active == 'Settings',
+                    onTap: () => onSelect('Settings'),
                   ),
+                  const SizedBox(height: 4),
+                  const _Profile(),
                 ],
-              ],
+              ),
             ),
-          ),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: const BoxDecoration(
-              border: Border(top: BorderSide(color: Color(0x141C1A17))),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _NavButton(
-                  key: const ValueKey('nav-Settings'),
-                  icon: LucideIcons.settings,
-                  label: 'Settings',
-                  active: active == 'Settings',
-                  onTap: () => onSelect('Settings'),
-                ),
-                const SizedBox(height: 4),
-                const _Profile(),
-              ],
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -572,8 +668,11 @@ class _Picker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final several = options.length > 1;
+    final small = SessionScope.of(context).smallSidebar;
     final card = Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      height: small ? 48 : null,
+      // With its edge, this puts the icon in line with those below.
+      padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 7),
       decoration: BoxDecoration(
         color: SwivtColors.frame,
         borderRadius: BorderRadius.circular(SwivtRadius.control),
@@ -581,10 +680,12 @@ class _Picker extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Icon(icon, size: 20, color: SwivtColors.text3),
-          const SizedBox(width: 10),
-          Expanded(child: _lines(label, value, labelFirst: true)),
-          if (several)
+          Icon(icon, size: 22, color: SwivtColors.text3),
+          if (!small) ...[
+            const SizedBox(width: 12),
+            Expanded(child: _lines(label, value, labelFirst: true)),
+          ],
+          if (several && !small)
             const Icon(
               LucideIcons.chevronsUpDown,
               size: 18,
@@ -593,9 +694,14 @@ class _Picker extends StatelessWidget {
         ],
       ),
     );
-    if (!several) return card;
+    final said = small ? '$label: ${value ?? 'loading'}' : null;
+    final shown = _Tip(
+      said,
+      child: Semantics(label: said, child: card),
+    );
+    if (!several) return shown;
     return PopupMenuButton<int>(
-      tooltip: tooltip,
+      tooltip: small ? '' : tooltip,
       color: Colors.white,
       position: PopupMenuPosition.under,
       onSelected: onSelected,
@@ -619,7 +725,7 @@ class _Picker extends StatelessWidget {
             ),
           ),
       ],
-      child: card,
+      child: shown,
     );
   }
 
@@ -749,60 +855,76 @@ class _NavButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final small = SessionScope.of(context).smallSidebar;
+    final count = badge == 0
+        ? null
+        : Container(
+            key: ValueKey('badge-$label'),
+            constraints: BoxConstraints(minWidth: small ? 20 : 28),
+            padding: EdgeInsets.symmetric(horizontal: small ? 4 : 6),
+            alignment: Alignment.center,
+            height: small ? 20 : 28,
+            decoration: BoxDecoration(
+              color: SwivtColors.accentInk,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Text(
+              '$badge',
+              style: sans(
+                small ? 13 : 15,
+                weight: FontWeight.w600,
+                color: Colors.white,
+                height: 1.2,
+                tabular: true,
+              ),
+            ),
+          );
+    final mark = Icon(
+      icon,
+      size: 22,
+      color: active ? SwivtColors.accentInk : SwivtColors.text2,
+    );
     return Semantics(
       button: true,
       selected: active,
       label: label,
-      child: Tap(
-        onTap: onTap,
-        radius: 24,
-        hoverColor: active ? null : SwivtColors.raised,
-        child: _Pill(
-          shown: active,
-          child: Row(
+      child: _Tip(
+        !small
+            ? null
+            : badge == 0
+            ? label
+            : '$label, $badge new',
+        child: Tap(
+          onTap: onTap,
+          radius: 24,
+          hoverColor: active ? null : SwivtColors.raised,
+          child: Stack(
             children: [
-              Icon(
-                icon,
-                size: 22,
-                color: active ? SwivtColors.accentInk : SwivtColors.text2,
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: sans(
-                    16,
-                    weight: active ? FontWeight.w600 : FontWeight.w500,
-                  ),
+              _Pill(
+                shown: active,
+                child: Row(
+                  children: [
+                    mark,
+                    if (!small) ...[
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: sans(
+                            16,
+                            weight: active ? FontWeight.w600 : FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                      ?count,
+                    ],
+                  ],
                 ),
               ),
-              if (badge > 0)
-                Container(
-                  key: ValueKey('badge-$label'),
-                  constraints: const BoxConstraints(minWidth: 28),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 2,
-                  ),
-                  alignment: Alignment.center,
-                  height: 28,
-                  decoration: BoxDecoration(
-                    color: SwivtColors.accentInk,
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Text(
-                    '$badge',
-                    style: sans(
-                      15,
-                      weight: FontWeight.w600,
-                      color: Colors.white,
-                      height: 1.2,
-                      tabular: true,
-                    ),
-                  ),
-                ),
+              if (small && count != null)
+                Positioned(top: 4, left: 28, child: count),
             ],
           ),
         ),
@@ -856,23 +978,59 @@ class _Profile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final session = SessionScope.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 8, 0, 0),
-      child: Row(
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            alignment: Alignment.center,
-            decoration: const BoxDecoration(
-              color: SwivtColors.raised,
-              shape: BoxShape.circle,
-            ),
-            child: Text(
-              _initials(session.name),
-              style: sans(15, weight: FontWeight.w500),
+    Future<void> signOut() async {
+      if (await confirm(
+        context,
+        title: 'Sign out of DumaBuy?',
+        text: 'You need your password to sign in again.',
+        action: 'Sign out',
+        keep: 'Stay signed in',
+      )) {
+        await session.signOut();
+      }
+    }
+
+    final face = Container(
+      width: 40,
+      height: 40,
+      alignment: Alignment.center,
+      decoration: const BoxDecoration(
+        color: SwivtColors.raised,
+        shape: BoxShape.circle,
+      ),
+      child: Text(
+        _initials(session.name),
+        style: sans(15, weight: FontWeight.w500),
+      ),
+    );
+    if (session.smallSidebar) {
+      return Semantics(
+        button: true,
+        label: 'Sign out',
+        child: _Tip(
+          'Sign out ${session.name}',
+          child: Tap(
+            key: const ValueKey('sign-out'),
+            onTap: signOut,
+            radius: 24,
+            hoverColor: SwivtColors.raised,
+            child: const SizedBox(
+              height: 48,
+              child: Icon(
+                LucideIcons.logOut,
+                size: 22,
+                color: SwivtColors.text2,
+              ),
             ),
           ),
+        ),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(7, 8, 0, 0),
+      child: Row(
+        children: [
+          face,
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -886,17 +1044,7 @@ class _Profile extends StatelessWidget {
                 ),
                 Tap(
                   key: const ValueKey('sign-out'),
-                  onTap: () async {
-                    if (await confirm(
-                      context,
-                      title: 'Sign out of DumaBuy?',
-                      text: 'You need your password to sign in again.',
-                      action: 'Sign out',
-                      keep: 'Stay signed in',
-                    )) {
-                      await session.signOut();
-                    }
-                  },
+                  onTap: signOut,
                   padding: const EdgeInsets.symmetric(vertical: 6),
                   child: Row(
                     children: [
