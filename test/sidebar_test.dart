@@ -1,5 +1,6 @@
 import 'package:duma_desktop/data/session.dart';
 import 'package:duma_desktop/main.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,12 +11,13 @@ void main() {
   const toggle = ValueKey('toggle-sidebar');
   const orders = ValueKey('nav-Orders');
 
-  Future<void> open(WidgetTester tester, MemoryStore store) async {
+  Future<void> open(WidgetTester tester, MemoryStore store,
+      [Map<String, Object> replies = const {}]) async {
     tester.view
       ..physicalSize = const Size(1440, 900)
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final session = Session(api: FakeApi(), store: store);
+    final session = Session(api: FakeApi(replies), store: store);
     await session.restore();
     await tester.pumpWidget(SwivtDesktopApp(key: UniqueKey(), session: session));
     await tester.pumpAndSettle();
@@ -71,5 +73,29 @@ void main() {
     await tester.pumpAndSettle();
     await press();
     expect(name('Orders'), findsOneWidget);
+  });
+
+  testWidgets('no empty tooltip shows', (tester) async {
+    await open(tester, MemoryStore({'token': 'token-1', 'sidebar': 'small'}), {
+      'GET restaurants': {
+        'data': [restaurant(1, 'Basil & Bloom'), restaurant(2, 'Lake Grill')],
+      },
+    });
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: const Offset(900, 890));
+    Future<void> point(Finder at) async {
+      await mouse.moveTo(tester.getCenter(at));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(find.text(''), findsNothing);
+    }
+
+    await point(find.byKey(toggle));
+    final restaurants = find.byType(PopupMenuButton<int>);
+    await point(restaurants);
+    expect(find.textContaining('Basil & Bloom'), findsWidgets);
+    await tester.tap(restaurants);
+    await tester.pumpAndSettle();
+    expect(find.text('Lake Grill'), findsOneWidget);
   });
 }

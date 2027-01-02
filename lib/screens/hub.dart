@@ -482,28 +482,21 @@ class _Sidebar extends StatelessWidget {
     final headings = groups.fold(0, (n, g) => n + g.$2.length) > 10;
     final small = session.smallSidebar;
     final width = small ? 78.0 : 288.0;
-    final toggle = _Tip(
-      small ? 'Show names (Ctrl+B)' : null,
-      child: Tooltip(
-        message: small ? '' : 'Show only icons (Ctrl+B)',
-        excludeFromSemantics: true,
-        child: Semantics(
-          button: true,
-          label: small ? 'Show names' : 'Show only icons',
-          child: Tap(
-            key: const ValueKey('toggle-sidebar'),
-            onTap: session.toggleSidebar,
-            radius: 24,
-            hoverColor: SwivtColors.raised,
-            child: SizedBox(
-              width: small ? 54 : 48,
-              height: 48,
-              child: Icon(
-                small ? LucideIcons.panelLeftOpen : LucideIcons.panelLeftClose,
-                size: 22,
-                color: SwivtColors.text2,
-              ),
-            ),
+    final toggle = Semantics(
+      button: true,
+      label: small ? 'Show names' : 'Show only icons',
+      child: Tap(
+        key: const ValueKey('toggle-sidebar'),
+        onTap: session.toggleSidebar,
+        radius: 24,
+        hoverColor: SwivtColors.raised,
+        child: SizedBox(
+          width: small ? 54 : 48,
+          height: 48,
+          child: Icon(
+            small ? LucideIcons.panelLeftOpen : LucideIcons.panelLeftClose,
+            size: 22,
+            color: SwivtColors.text2,
           ),
         ),
       ),
@@ -695,13 +688,10 @@ class _Picker extends StatelessWidget {
       ),
     );
     final said = small ? '$label: ${value ?? 'loading'}' : null;
-    final shown = _Tip(
-      said,
-      child: Semantics(label: said, child: card),
-    );
-    if (!several) return shown;
-    return PopupMenuButton<int>(
-      tooltip: small ? '' : tooltip,
+    final shown = Semantics(label: said, child: card);
+    if (!several) return _Tip(said, child: shown);
+    final menu = PopupMenuButton<int>(
+      tooltip: tooltip,
       color: Colors.white,
       position: PopupMenuPosition.under,
       onSelected: onSelected,
@@ -727,6 +717,9 @@ class _Picker extends StatelessWidget {
       ],
       child: shown,
     );
+    if (!small) return menu;
+    // Its own would cover the box below.
+    return _Tip(said, child: TooltipVisibility(visible: false, child: menu));
   }
 
   static Widget _lines(String small, String? name, {bool labelFirst = false}) {
