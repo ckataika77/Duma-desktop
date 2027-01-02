@@ -50,7 +50,8 @@ anything people see; `duma` and `swivt` stay in code. Customers order on the web
 
 - Payouts (riders' too), reports and catering have no endpoints.
 - There is no single coupon to read, so a coupon someone else changed is opened
-  again from the list.
+  again from the list. A coupon without `menu_item_ids` is for all food, so the
+  form never sends an empty list when dishes are to be chosen.
 - Nothing is pushed, so order screens ask again on a timer.
 - A restaurant's order list can't be filtered by delivery or pickup, or sorted
   newest first, and there is no list of orders across all restaurants.

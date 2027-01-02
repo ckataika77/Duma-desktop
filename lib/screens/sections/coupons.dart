@@ -6,10 +6,12 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../data/api.dart';
 import '../../data/session.dart';
+import '../../theme/swivt_theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/forms.dart';
 import '../../widgets/lists.dart';
 import '../../widgets/live.dart';
+import '../../widgets/skeleton.dart';
 
 String _offer(Json c) => c['type'] == 'percent'
     ? [
@@ -18,6 +20,15 @@ String _offer(Json c) => c['type'] == 'percent'
           'up to ${moneyText(most)}',
       ].join(', ')
     : '${moneyText(c['amount_minor'] as int)} off';
+
+/// The dishes it is for, or null for all food.
+String? _dishes(Json c) {
+  final all = (c['menu_items'] as List? ?? const []).cast<Json>();
+  if (all.isEmpty) return null;
+  final more = all.length - 4;
+  return 'Only on ${all.take(4).map((d) => d['on_menu'] == false ? '${d['name']} (off the menu)' : d['name']).join(', ')}'
+      '${more > 0 ? ' and $more more' : ''}';
+}
 
 /// What a coupon does now, and whether customers can use it.
 (String, bool) _state(Json c) {
@@ -50,6 +61,7 @@ class _CouponRow extends StatelessWidget {
     return NoteRow('${c['code']} · ${_offer(c)}', [
       if (c['restaurant'] case final Map restaurant)
         restaurant['name'] as String,
+      _dishes(c) ?? 'On all food',
       [
         if (least > 0) 'On orders from ${moneyText(least)}',
         'Used ${c['uses']}${most == null ? '' : ' of $most'} times',
@@ -91,6 +103,7 @@ class _RestaurantCouponsState extends State<RestaurantCoupons> {
           'A coupon works at every branch, so only people who cover all branches can manage them.');
     }
     final path = 'restaurants/${restaurant.id}/coupons';
+    final menu = 'restaurants/${restaurant.id}/menu/items?per_page=100';
     return QueryList(
       key: ValueKey(_added),
       tabs: {'Coupons': path},
@@ -102,7 +115,7 @@ class _RestaurantCouponsState extends State<RestaurantCoupons> {
           label: 'Add coupon',
           onTap: () async {
             await editRecord(context,
-                title: 'New coupon', form: (_) => _CouponForm(path, null));
+                title: 'New coupon', form: (_) => _CouponForm(path, menu, null));
             if (mounted) setState(() => _added++);
           },
         ),
@@ -114,7 +127,7 @@ class _RestaurantCouponsState extends State<RestaurantCoupons> {
             await editRecord(context,
                 title: 'Coupon ${c['code']}',
                 record: c,
-                form: (record) => _CouponForm(path, record));
+                form: (record) => _CouponForm(path, menu, record));
             await reload();
           },
         ),
@@ -124,8 +137,11 @@ class _RestaurantCouponsState extends State<RestaurantCoupons> {
 }
 
 class _CouponForm extends StatefulWidget {
-  const _CouponForm(this.path, this.coupon);
+  const _CouponForm(this.path, this.menu, this.coupon);
   final String path;
+
+  /// Where the dishes to choose from are read.
+  final String menu;
 
   /// Null for a new one.
   final Json? coupon;
@@ -137,6 +153,9 @@ class _CouponForm extends StatefulWidget {
 class _CouponFormState extends State<_CouponForm> with ApiForm {
   static const _percentOff = 'A percentage off';
   static const _amountOff = 'An amount off';
+  static const _allFood = 'All food';
+  static const _someDishes = 'Dishes I choose';
+  static const _mostDishes = 200;
 
   late final _c = widget.coupon;
   final _code = TextEditingController();
@@ -147,6 +166,14 @@ class _CouponFormState extends State<_CouponForm> with ApiForm {
   late final _uses = _number('max_uses');
   late final _each = _number('max_uses_per_customer');
   final _scroll = ScrollController();
+  final _find = TextEditingController();
+  late final _had = (_c?['menu_items'] as List? ?? const []).cast<Json>();
+  late List<int> _picked = [for (final d in _had) d['id'] as int];
+  late bool _some = _had.isNotEmpty;
+
+  /// Every dish on the menu by name, and those picked before. Null until read.
+  Map<int, String>? _dishes;
+  Object? _dishesError;
   late bool _isPercent = _c?['type'] != 'fixed';
   late bool _listed = _c?['is_listed'] as bool? ?? true;
   late bool _active = _c?['is_active'] as bool? ?? true;
@@ -154,6 +181,30 @@ class _CouponFormState extends State<_CouponForm> with ApiForm {
   /// Kept to the second unless another day is chosen.
   late DateTime _starts = _time('starts_at') ?? DateTime.now();
   late DateTime? _ends = _time('ends_at');
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_some && _dishes == null && _dishesError == null) _readDishes();
+  }
+
+  Future<void> _readDishes() async {
+    final session = SessionScope.read(context);
+    setState(() => _dishesError = null);
+    try {
+      final items = await session.list(widget.menu);
+      if (!mounted) return;
+      setState(() => _dishes = {
+            for (final d in _had)
+              if (d['on_menu'] == false)
+                d['id'] as int: '${d['name']} (off the menu)',
+            for (final d in items)
+              if (d['status'] == 'published') d['id'] as int: d['name'] as String,
+          });
+    } catch (e) {
+      if (mounted) setState(() => _dishesError = e);
+    }
+  }
 
   TextEditingController _number(String field) =>
       TextEditingController(text: '${_c?[field] ?? ''}');
@@ -171,7 +222,7 @@ class _CouponFormState extends State<_CouponForm> with ApiForm {
 
   @override
   void dispose() {
-    for (final c in [_code, _percent, _amount, _most, _least, _uses, _each]) {
+    for (final c in [_code, _percent, _amount, _most, _least, _uses, _each, _find]) {
       c.dispose();
     }
     _scroll.dispose();
@@ -218,6 +269,7 @@ class _CouponFormState extends State<_CouponForm> with ApiForm {
           'max_discount_minor': parseKwacha(_most.text),
         } else
           'amount_minor': parseKwacha(_amount.text),
+        'menu_item_ids': _some ? _picked : const <int>[],
         'minimum_order_minor': parseKwacha(_least.text) ?? 0,
         'starts_at': isoInstant(_starts),
         'ends_at': _ends == null ? null : isoInstant(_ends!),
@@ -238,6 +290,76 @@ class _CouponFormState extends State<_CouponForm> with ApiForm {
     send(() => _c == null
         ? session.call('POST', widget.path, _body)
         : session.call('PUT', '${widget.path}/${_c['id']}', _body));
+  }
+
+  /// Checked even while the menu can't be read: a coupon without dishes is one
+  /// for all food.
+  Widget _dishPicker() => FormField<void>(
+        validator: (_) => _picked.isEmpty
+            ? 'Choose at least one dish'
+            : _picked.length > _mostDishes
+                ? 'Choose at most $_mostDishes dishes, or all food'
+                : null,
+        builder: (state) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _dishList(state),
+            if (state.errorText case final wrong?) ...[
+              const SizedBox(height: 6),
+              Text(wrong, style: sans(14, color: SwivtColors.negative)),
+            ],
+          ],
+        ),
+      );
+
+  /// The dishes to tick, those that match the search.
+  Widget _dishList(FormFieldState<void> state) {
+    final dishes = _dishes;
+    if (_dishesError != null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          InlineNotice('The menu couldn’t be read. ${apiErrorText(_dishesError!)}'),
+          const SizedBox(height: 10),
+          OutlineAction(label: 'Try again', onTap: _readDishes),
+        ],
+      );
+    }
+    if (dishes == null) return const SkeletonRows(count: 2);
+    if (dishes.isEmpty) {
+      return const InlineNotice(
+          'There are no dishes on your menu yet. Put one on the menu first.');
+    }
+    final wanted = _find.text.trim().toLowerCase();
+    final shown = {
+      for (final d in dishes.entries)
+        if (d.value.toLowerCase().contains(wanted)) d.key: d.value,
+    };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SwivtInput(
+          label: 'Find a dish',
+          controller: _find,
+          optional: true,
+          onChanged: (_) => setState(() {}),
+        ),
+        const SizedBox(height: 10),
+        Text('${_picked.length} chosen', style: sans(14)),
+        const SizedBox(height: 4),
+        if (shown.isEmpty)
+          Text('No dish matches.', style: sans(16))
+        else
+          CheckList(
+            options: shown,
+            selected: _picked,
+            onChanged: (ids) {
+              setState(() => _picked = ids);
+              if (state.hasError) state.validate();
+            },
+          ),
+      ],
+    );
   }
 
   /// The last second of a day.
@@ -277,6 +399,16 @@ class _CouponFormState extends State<_CouponForm> with ApiForm {
         )
       else
         _kwacha('Amount off', _amount),
+      SwivtSelect(
+        label: 'Works on',
+        value: _some ? _someDishes : _allFood,
+        options: const [_allFood, _someDishes],
+        onChanged: (v) {
+          setState(() => _some = v == _someDishes);
+          if (_some && _dishes == null) _readDishes();
+        },
+      ),
+      if (_some) _dishPicker(),
       _kwacha(
         'Smallest food total',
         _least,

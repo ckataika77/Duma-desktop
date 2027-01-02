@@ -130,6 +130,7 @@ void main() {
       'type': 'percent',
       'percent': 20,
       'max_discount_minor': 500000,
+      'menu_item_ids': <int>[],
       'minimum_order_minor': 0,
       'ends_at': null,
       'max_uses': null,
@@ -138,6 +139,79 @@ void main() {
       'is_active': true,
     });
     expect(api.sent.where((s) => s.$1 == list), hasLength(2));
+  });
+
+  const menu = 'GET restaurants/1/menu/items?per_page=100';
+  Json dish(int id, String name, [String status = 'published']) =>
+      {'id': id, 'name': name, 'status': status};
+
+  Future<void> choose(WidgetTester tester, String from, String to) async {
+    await tap(tester, find.text(from));
+    await tap(tester, find.text(to).last);
+  }
+
+  testWidgets('a coupon is for the dishes that are picked', (tester) async {
+    final api = await open(tester, 'Coupons', replies: {
+      menu: page([
+        dish(5, 'Chambo'),
+        dish(6, 'Chips'),
+        dish(7, 'Secret', 'draft'),
+      ]),
+      'POST $coupons': <String, dynamic>{},
+    });
+    await tap(tester, find.text('Add coupon'));
+    await tester.enterText(field('Code'), 'chambo20');
+    await tester.enterText(field('Percent off'), '20');
+    await choose(tester, 'All food', 'Dishes I choose');
+    expect(find.text('Secret'), findsNothing);
+    final save = find.widgetWithText(FormSubmit, 'Add coupon');
+    await tap(tester, save);
+    expect(find.text('Choose at least one dish'), findsOneWidget);
+    expect(sent(api, 'POST $coupons'), isNull);
+    await tester.enterText(field('Find a dish'), 'chi');
+    await tester.pumpAndSettle();
+    expect(find.text('Chambo'), findsNothing);
+    await tap(tester, find.text('Chips'));
+    expect(find.text('Choose at least one dish'), findsNothing);
+    await tap(tester, save);
+    expect(sent(api, 'POST $coupons')!['menu_item_ids'], [6]);
+  });
+
+  testWidgets('a menu that can’t be read never makes it one for all food',
+      (tester) async {
+    final api = await open(tester, 'Coupons', replies: {
+      menu: const ApiException(500, 'Down'),
+      'POST $coupons': <String, dynamic>{},
+    });
+    await tap(tester, find.text('Add coupon'));
+    await tester.enterText(field('Code'), 'chambo20');
+    await tester.enterText(field('Percent off'), '20');
+    await choose(tester, 'All food', 'Dishes I choose');
+    expect(find.text('Try again'), findsOneWidget);
+    await tap(tester, find.widgetWithText(FormSubmit, 'Add coupon'));
+    expect(find.text('Choose at least one dish'), findsOneWidget);
+    expect(sent(api, 'POST $coupons'), isNull);
+  });
+
+  testWidgets('a coupon keeps a dish that left the menu until it is unticked',
+      (tester) async {
+    final json = coupon(more: {
+      'menu_items': [
+        {'id': 5, 'name': 'Chambo', 'on_menu': true},
+        {'id': 8, 'name': 'Goat', 'on_menu': false},
+      ],
+    });
+    final api = await open(tester, 'Coupons', replies: {
+      list: page([json]),
+      menu: page([dish(5, 'Chambo'), dish(8, 'Goat', 'archived')]),
+      'PUT $coupons/4': <String, dynamic>{},
+    });
+    expect(find.text('Only on Chambo, Goat (off the menu)'), findsOneWidget);
+    await tap(tester, find.text('Edit'));
+    expect(find.text('2 chosen'), findsOneWidget);
+    await tap(tester, find.text('Chambo'));
+    await tap(tester, find.text('Save coupon'));
+    expect(sent(api, 'PUT $coupons/4')!['menu_item_ids'], [8]);
   });
 
   testWidgets('an amount off needs a larger order, in whole kwacha',
