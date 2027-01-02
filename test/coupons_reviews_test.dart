@@ -2,6 +2,7 @@ import 'package:duma_desktop/data/api.dart';
 import 'package:duma_desktop/data/session.dart';
 import 'package:duma_desktop/main.dart';
 import 'package:duma_desktop/widgets/forms.dart';
+import 'package:duma_desktop/screens/sections/phone_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -316,6 +317,114 @@ void main() {
     expect(find.text('Only an owner can change these details.'),
         findsOneWidget);
     expect(find.text('Add'), findsNothing);
+  });
+
+  group('the phone view', () {
+    const menu = 'catalog/restaurants/kfc/branches/7/menu';
+    Json dish(String name, int price, {bool available = true}) => {
+          'name': name,
+          'description': 'Hot',
+          'image': null,
+          'available': available,
+          'variants': [
+            {'price_minor': price + 50000, 'available': true},
+            {'price_minor': price, 'available': true},
+            {'price_minor': 100, 'available': false},
+          ],
+        };
+    final replies = <String, Object>{
+      'GET restaurants/1': {
+        'data': {
+          'id': 1,
+          'name': 'KFC',
+          'slug': 'kfc',
+          'description': 'Fried chicken',
+          'cuisines': <Json>[],
+        },
+      },
+      'GET restaurants/1/branches': {
+        'data': [branch],
+      },
+      'GET $menu': {
+        'data': {
+          'branch': {
+            'name': 'Area 10',
+            'preparation_minutes': 15,
+            'availability': {
+              'status': 'open',
+              'closes_at': '2026-12-24T19:00:00Z',
+              'next_opens_at': null,
+            },
+          },
+          'categories': [
+            {
+              'name': 'Buckets',
+              'in_window': true,
+              'items': [
+                dish('Streetwise', 650000),
+                dish('Wings', 300000, available: false),
+              ],
+            },
+          ],
+        },
+      },
+    };
+    final phone = find.byType(PhoneView);
+    Finder on(String text) =>
+        find.descendant(of: phone, matching: find.text(text));
+
+    testWidgets('shows the branch and what is typed, before it is saved',
+        (tester) async {
+      await open(tester, 'Settings', replies: replies);
+      expect(on('Open · closes 21:00'), findsOneWidget);
+      expect(on('15–25 min'), findsOneWidget);
+      // The lowest price that can be had.
+      expect(on('MK 6,500'), findsOneWidget);
+      expect(on('Sold out today'), findsOneWidget);
+
+      await tester.enterText(
+          find.widgetWithText(TextFormField, 'KFC'), 'KFC Malawi');
+      await tester.enterText(
+          find.widgetWithText(TextFormField, 'Fried chicken'), 'Crispy');
+      await tester.pump();
+      expect(on('KFC Malawi'), findsOneWidget);
+      expect(on('Crispy'), findsOneWidget);
+    });
+
+    testWidgets('stays in the window, and is behind a button in a narrow one',
+        (tester) async {
+      final view = tester.view..physicalSize = const Size(1440, 700);
+      await open(tester, 'Settings', replies: replies);
+      final page = tester.state<ScrollableState>(
+          find.ancestor(of: phone, matching: find.byType(Scrollable)).first);
+      page.position.jumpTo(300);
+      await tester.pump();
+      final top = tester.getTopLeft(on('KFC')).dy;
+      page.position.jumpTo(340);
+      await tester.pump();
+      expect(tester.getTopLeft(on('KFC')).dy, top);
+
+      await tester.enterText(
+          find.widgetWithText(TextFormField, 'KFC'), 'KFC Malawi');
+      view.physicalSize = const Size(1000, 700);
+      await tester.pumpAndSettle();
+      expect(phone, findsNothing);
+      await tap(tester, find.text('Phone view'));
+      expect(on('KFC Malawi'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('says when customers can’t see the branch', (tester) async {
+      await open(tester, 'Settings', replies: {
+        ...replies,
+        'GET $menu': const ApiException(404, 'Not found'),
+      });
+      expect(
+          find.descendant(
+              of: phone,
+              matching: find.textContaining('can’t see this branch')),
+          findsOneWidget);
+    });
   });
 
   testWidgets('a review is answered and reported', (tester) async {

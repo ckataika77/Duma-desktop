@@ -8,6 +8,7 @@ import '../../widgets/forms.dart';
 import '../../widgets/live.dart';
 import '../../widgets/skeleton.dart';
 import 'account.dart';
+import 'phone_view.dart';
 import 'restaurants_page.dart';
 import 'work.dart';
 
@@ -63,12 +64,27 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 }
 
-class _Restaurant extends StatelessWidget {
+class _Restaurant extends StatefulWidget {
   const _Restaurant({super.key, required this.restaurant});
   final MyRestaurant restaurant;
 
   @override
+  State<_Restaurant> createState() => _RestaurantState();
+}
+
+class _RestaurantState extends State<_Restaurant> {
+  final _typed = ValueNotifier<Typed>((name: '', about: ''));
+  final _form = GlobalKey();
+
+  @override
+  void dispose() {
+    _typed.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final restaurant = widget.restaurant;
     final session = SessionScope.of(context);
     final path = 'restaurants/${restaurant.id}';
     final canEdit = restaurant.can(Can.editProfile);
@@ -79,7 +95,15 @@ class _Restaurant extends StatelessWidget {
         SizedBox(height: 24),
         SkeletonForm(),
       ],
-      load: () => session.one(path),
+      load: () async {
+        final r = await session.one(path);
+        // What is typed but not saved stays in the form, so here too.
+        if (mounted && _typed.value.name.isEmpty) {
+          _typed.value =
+              (name: '${r['name']}', about: '${r['description'] ?? ''}');
+        }
+        return r;
+      },
       builder: (context, r, reload) {
         Future<void> run(Future<void> Function() request, String done) async {
           if (await act(context, request, done: done)) reload();
@@ -111,7 +135,7 @@ class _Restaurant extends StatelessWidget {
                     '$label removed');
               },
             );
-        return Column(
+        final form = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (!canEdit) ...[
@@ -127,7 +151,7 @@ class _Restaurant extends StatelessWidget {
             const SizedBox(height: 24),
             Align(
               alignment: Alignment.topLeft,
-              child: _ProfileForm(path, r, canEdit),
+              child: _ProfileForm(path, r, canEdit, _typed),
             ),
             const SizedBox(height: 24),
             Align(
@@ -136,6 +160,52 @@ class _Restaurant extends StatelessWidget {
                   key: ValueKey('${r['cuisines']}')),
             ),
           ],
+        );
+        // Keeps what is typed when the window is made wider or narrower.
+        final kept = KeyedSubtree(key: _form, child: form);
+        return LayoutBuilder(
+          builder: (context, box) {
+            final room = box.maxWidth - PhoneView.width - 48;
+            if (room < 440) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: OutlineAction(
+                      label: 'Phone view',
+                      onTap: () => showSwivtDialog<void>(
+                        context,
+                        title: 'Phone view',
+                        builder: (_) => Center(
+                            child: PhoneView(restaurant: r, typed: _typed)),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  kept,
+                ],
+              );
+            }
+            final width = room < 680 ? room : 680.0;
+            return Stack(
+              children: [
+                ConstrainedBox(
+                  // At least as tall as the phone beside it.
+                  constraints: const BoxConstraints(minHeight: 920),
+                  child: SizedBox(width: width, child: kept),
+                ),
+                Positioned(
+                  top: 0,
+                  bottom: 0,
+                  left: width + 48,
+                  width: PhoneView.width,
+                  child: StaysInView(
+                      child: PhoneView(restaurant: r, typed: _typed)),
+                ),
+              ],
+            );
+          },
         );
       },
     );
@@ -187,10 +257,13 @@ class _ImageRow extends StatelessWidget {
 }
 
 class _ProfileForm extends StatefulWidget {
-  const _ProfileForm(this.path, this.restaurant, this.canEdit);
+  const _ProfileForm(this.path, this.restaurant, this.canEdit, this.typed);
   final String path;
   final Json restaurant;
   final bool canEdit;
+
+  /// Told of every change, for the phone view.
+  final ValueNotifier<Typed> typed;
 
   @override
   State<_ProfileForm> createState() => _ProfileFormState();
@@ -204,6 +277,15 @@ class _ProfileFormState extends State<_ProfileForm> with ApiForm {
 
   TextEditingController _text(String f) =>
       TextEditingController(text: '${widget.restaurant[f] ?? ''}');
+
+  @override
+  void initState() {
+    super.initState();
+    for (final c in [_name, _about]) {
+      c.addListener(() =>
+          widget.typed.value = (name: _name.text, about: _about.text));
+    }
+  }
 
   @override
   void dispose() {
