@@ -101,7 +101,7 @@ class _Restaurant extends StatelessWidget {
           children: [
             if (todo.isNotEmpty) ...[
               const PartHeading('Still to do'),
-              RowsPanel(rows: [
+              JoinedRows([
                 for (final (icon, label, section) in todo)
                   LiveRow(
                       leading: IconBadge(icon),
@@ -176,6 +176,8 @@ class SalesWeek extends StatelessWidget {
         final total = amounts.fold(0, (a, b) => a + b);
         final most = amounts.reduce((a, b) => a > b ? a : b);
         return Panel(
+          radius: SwivtRadius.pane,
+          borderColor: SwivtColors.card,
           padding: const EdgeInsets.all(28),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,

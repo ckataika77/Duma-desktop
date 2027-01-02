@@ -398,7 +398,7 @@ class _OrderRow extends StatelessWidget {
         button: true,
         child: Tap(
           onTap: onTap,
-          hoverColor: SwivtColors.sidebar,
+          hoverColor: SwivtColors.hover,
           padding: const EdgeInsets.all(24),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1077,8 +1077,22 @@ class _NewOrders extends StatelessWidget {
         padding: const EdgeInsets.all(28),
         child: Row(
           children: [
-            IconBadge(waiting ? LucideIcons.bellRing : LucideIcons.circleCheck,
-                color: Colors.white, background: ink, size: 72),
+            Container(
+              width: 80,
+              height: 80,
+              decoration: ShapeDecoration(
+                color: ink,
+                shape: const StarBorder(
+                    points: 9,
+                    innerRadiusRatio: 0.84,
+                    pointRounding: 0.5,
+                    valleyRounding: 0.5),
+              ),
+              child: Icon(
+                  waiting ? LucideIcons.bellRing : LucideIcons.circleCheck,
+                  size: 36,
+                  color: Colors.white),
+            ),
             const SizedBox(width: 24),
             Expanded(
               child: Text(

@@ -55,9 +55,7 @@ import 'workspaces.dart';
   if (works.isEmpty) return (all, const []);
   return (
     works,
-    [
-      for (final (_, links) in all) ...links.where((l) => l.soon != null),
-    ],
+    [for (final (_, links) in all) ...links.where((l) => l.soon != null)],
   );
 }
 
@@ -123,9 +121,7 @@ class _HubState extends State<Hub> {
     final path = _watched;
     final int count;
     try {
-      count = await SessionScope.read(
-        context,
-      ).count('$path?status[]=pending');
+      count = await SessionScope.read(context).count('$path?status[]=pending');
     } catch (_) {
       return; // The next one may work, and the page itself says what is wrong.
     }
@@ -172,8 +168,11 @@ class _HubState extends State<Hub> {
         rows: [
           for (final s in _offered(session).$2)
             LiveRow(
-              leading: IconBadge(s.icon,
-                  color: SwivtColors.text2, background: SwivtColors.raised),
+              leading: IconBadge(
+                s.icon,
+                color: SwivtColors.text2,
+                background: SwivtColors.raised,
+              ),
               title: s.name,
               subtitle: s.soon!.$2,
             ),
@@ -335,6 +334,7 @@ class _HubState extends State<Hub> {
     final active = _active.name;
     final (title, subtitle) = _heading(session);
     return Scaffold(
+      backgroundColor: SwivtColors.frame,
       body: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -345,24 +345,32 @@ class _HubState extends State<Hub> {
             onWorkspace: _openWorkspace,
           ),
           Expanded(
-            child: SingleChildScrollView(
-              controller: _scroll,
-              child: Align(
-                alignment: Alignment.topCenter,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 1440),
-                  child: Padding(
-                    padding: const EdgeInsets.all(32),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        _PageHeader(title: title, subtitle: subtitle),
-                        const SizedBox(height: 32),
-                        KeyedSubtree(
-                          key: ValueKey((session.workspace, active)),
-                          child: _section(session),
-                        ),
-                      ],
+            child: Container(
+              margin: const EdgeInsets.fromLTRB(0, 12, 12, 12),
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                color: SwivtColors.surface,
+                borderRadius: BorderRadius.circular(SwivtRadius.pane),
+              ),
+              child: SingleChildScrollView(
+                controller: _scroll,
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 1440),
+                    child: Padding(
+                      padding: const EdgeInsets.all(32),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _PageHeader(title: title, subtitle: subtitle),
+                          const SizedBox(height: 32),
+                          KeyedSubtree(
+                            key: ValueKey((session.workspace, active)),
+                            child: _section(session),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -421,12 +429,8 @@ class _Sidebar extends StatelessWidget {
     final (groups, later) = _offered(session);
     // A short list needs no headings to find your way in.
     final headings = groups.fold(0, (n, g) => n + g.$2.length) > 10;
-    return Container(
+    return SizedBox(
       width: 288,
-      decoration: const BoxDecoration(
-        color: SwivtColors.sidebar,
-        border: Border(right: BorderSide(color: Color(0x141C1A17))),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -571,7 +575,7 @@ class _Picker extends StatelessWidget {
     final card = Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
       decoration: BoxDecoration(
-        color: SwivtColors.sidebar,
+        color: SwivtColors.frame,
         borderRadius: BorderRadius.circular(SwivtRadius.control),
         border: Border.all(color: SwivtColors.lineStrong),
       ),
@@ -751,43 +755,53 @@ class _NavButton extends StatelessWidget {
       label: label,
       child: Tap(
         onTap: onTap,
-        radius: SwivtRadius.control,
-        color: active ? SwivtColors.accentSoft : Colors.transparent,
-        hoverColor: active ? SwivtColors.accentSoft : SwivtColors.raised,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        child: SizedBox(
-          height: 48,
+        radius: 24,
+        hoverColor: active ? null : SwivtColors.raised,
+        child: _Pill(
+          shown: active,
           child: Row(
             children: [
-              Icon(icon,
-                  size: 22,
-                  color: active ? SwivtColors.accentInk : SwivtColors.text2),
+              Icon(
+                icon,
+                size: 22,
+                color: active ? SwivtColors.accentInk : SwivtColors.text2,
+              ),
               const SizedBox(width: 12),
               Expanded(
-                child: Text(label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: sans(16,
-                        weight: active ? FontWeight.w600 : FontWeight.w500)),
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: sans(
+                    16,
+                    weight: active ? FontWeight.w600 : FontWeight.w500,
+                  ),
+                ),
               ),
               if (badge > 0)
                 Container(
                   key: ValueKey('badge-$label'),
                   constraints: const BoxConstraints(minWidth: 28),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
                   alignment: Alignment.center,
                   height: 28,
                   decoration: BoxDecoration(
                     color: SwivtColors.accentInk,
                     borderRadius: BorderRadius.circular(14),
                   ),
-                  child: Text('$badge',
-                      style: sans(15,
-                          weight: FontWeight.w600,
-                          color: Colors.white,
-                          height: 1.2,
-                          tabular: true)),
+                  child: Text(
+                    '$badge',
+                    style: sans(
+                      15,
+                      weight: FontWeight.w600,
+                      color: Colors.white,
+                      height: 1.2,
+                      tabular: true,
+                    ),
+                  ),
                 ),
             ],
           ),
@@ -795,6 +809,45 @@ class _NavButton extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The open section's pill, which grows out from the middle.
+class _Pill extends StatelessWidget {
+  const _Pill({required this.shown, required this.child});
+  final bool shown;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: 48,
+    child: TweenAnimationBuilder(
+      tween: Tween<double>(end: shown ? 1 : 0),
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 300),
+      curve: Curves.easeOutCubic,
+      builder: (context, grown, child) => Stack(
+        fit: StackFit.expand,
+        children: [
+          if (grown > 0)
+            Transform.scale(
+              scaleX: 0.5 + grown / 2,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: SwivtColors.accentSoft.withValues(alpha: grown),
+                  borderRadius: BorderRadius.circular(24),
+                ),
+              ),
+            ),
+          child!,
+        ],
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: child,
+      ),
+    ),
+  );
 }
 
 class _Profile extends StatelessWidget {

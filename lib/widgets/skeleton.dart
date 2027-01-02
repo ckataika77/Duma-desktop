@@ -84,7 +84,8 @@ class SkeletonFigures extends StatelessWidget {
   Widget build(BuildContext context) => Figures([
         for (var i = 0; i < count; i++)
           // Laid out as a [Figure], which would be drawn as one solid block.
-          Panel(
+          Container(
+            color: SwivtColors.card,
             padding: const EdgeInsets.all(20),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

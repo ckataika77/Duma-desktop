@@ -42,6 +42,9 @@ anything people see; `duma` and `swivt` stay in code. Customers order on the web
 - Colours come from `SwivtColors` and corners from `SwivtRadius`
   (`lib/theme/swivt_theme.dart`), matching the web app. Orange is for
   markers and soft fills; buttons are ink.
+- The sidebar and window edge are one white frame, and the page is a rounded pane
+  inside it. On overviews, things that belong together are joined (`Figures`,
+  `JoinedRows`): 3px gaps, 28 outside and 4 inside, no outlines.
 - Older managers use this: text is 15 or larger with at least 7:1 contrast,
   buttons are about 48 high with words on them, and a colour never says
   something alone.

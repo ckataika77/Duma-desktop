@@ -15,7 +15,12 @@ class SwivtColors {
   /// Hover fills, active tabs, soft chips.
   static const raised = Color(0xFFF0EEE9);
   static const card = Colors.white;
-  static const sidebar = Color(0xFFFBFAF8);
+
+  /// The sidebar and the edge around the page, which is a pane of [surface].
+  static const frame = Colors.white;
+
+  /// Rows and figures pointed at.
+  static const hover = Color(0xFFFBFAF8);
 
   /// Card edges, and the edges of buttons and fields, which must be easy to see.
   static const line = Color(0x241C1A17);
@@ -52,7 +57,7 @@ class SwivtColors {
 }
 
 /// Corner radii, from the Material 3 scale: cards 20, controls 16, ticket
-/// stubs 4, dialogs 28.
+/// stubs and the inner corners of joined things 4, dialogs and the page 28.
 class SwivtRadius {
   SwivtRadius._();
 
@@ -60,6 +65,7 @@ class SwivtRadius {
   static const control = 16.0;
   static const ticket = 4.0;
   static const dialog = 28.0;
+  static const pane = 28.0;
 }
 
 /// The bundled fonts are variable fonts, so the weight is applied both as a

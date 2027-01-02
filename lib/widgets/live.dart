@@ -601,9 +601,8 @@ class Figure extends StatelessWidget {
         child: Tap(
           onTap: onTap,
           color: SwivtColors.card,
-          hoverColor: SwivtColors.sidebar,
-          radius: SwivtRadius.card,
-          border: Border.all(color: SwivtColors.line),
+          hoverColor: SwivtColors.hover,
+          radius: SwivtRadius.ticket,
           padding: const EdgeInsets.all(20),
           child: Row(
             children: [
@@ -655,8 +654,8 @@ class IconBadge extends StatelessWidget {
       );
 }
 
-/// [Figure]s side by side, all as tall as the tallest. They go on below when
-/// there is no room for them.
+/// [Figure]s joined side by side, all as tall as the tallest. They go on below
+/// when there is no room for them.
 class Figures extends StatelessWidget {
   const Figures(this.figures, {super.key});
   final List<Widget> figures;
@@ -664,29 +663,32 @@ class Figures extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
         builder: (context, box) {
-          final fit = ((box.maxWidth + 16) / 248).floor();
+          final fit = ((box.maxWidth + 3) / 235).floor();
           final all = figures.length;
           // Four go two by two rather than three and one.
           final across = fit < 2 ? 1 : (fit >= all ? all : (all == 4 ? 2 : fit));
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (var from = 0; from < all; from += across) ...[
-                if (from > 0) const SizedBox(height: 16),
-                IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      for (var i = from; i < from + across; i++) ...[
-                        if (i > from) const SizedBox(width: 16),
-                        Expanded(
-                            child: i < all ? figures[i] : const SizedBox()),
+          return ClipRRect(
+            borderRadius: BorderRadius.circular(SwivtRadius.pane),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (var from = 0; from < all; from += across) ...[
+                  if (from > 0) const SizedBox(height: 3),
+                  IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (var i = from; i < from + across; i++) ...[
+                          if (i > from) const SizedBox(width: 3),
+                          Expanded(
+                              child: i < all ? figures[i] : const SizedBox()),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
-                ),
+                ],
               ],
-            ],
+            ),
           );
         },
       );
@@ -736,6 +738,29 @@ class RowsPanel extends StatelessWidget {
       );
 }
 
+/// Rows as separate pieces of one rounded group, for an overview.
+class JoinedRows extends StatelessWidget {
+  const JoinedRows(this.rows, {super.key});
+  final List<Widget> rows;
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+        borderRadius: BorderRadius.circular(SwivtRadius.pane),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (i, row) in rows.indexed) ...[
+              if (i > 0) const SizedBox(height: 3),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(SwivtRadius.ticket),
+                child: ColoredBox(color: SwivtColors.card, child: row),
+              ),
+            ],
+          ],
+        ),
+      );
+}
+
 /// A title with a line under it, and things on the right.
 class LiveRow extends StatelessWidget {
   const LiveRow({
@@ -758,7 +783,7 @@ class LiveRow extends StatelessWidget {
         button: onTap != null,
         child: Tap(
           onTap: onTap,
-          hoverColor: SwivtColors.sidebar,
+          hoverColor: SwivtColors.hover,
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
           child: Row(
             children: [
